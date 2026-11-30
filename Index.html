@@ -1,0 +1,66 @@
+====================================================
+FIREBASE / GOOGLE SIGN-IN FINGERPRINTS (paste ONCE)
+====================================================
+
+If your app uses Google Sign-In, paste BOTH fingerprints
+into Firebase Console > Project settings > Your apps >
+Android app > "Add fingerprint". Google Sign-In checks the
+SHA-1: with only the SHA-256 it fails with
+"No credentials available".
+
+Package name: com.webapp.electrostore.ba6d
+
+SHA-1:    B9:D5:35:C6:CE:AD:0A:39:7B:DE:70:6D:0A:82:97:AF:82:D0:7D:00
+SHA-256:  5B:B7:A7:3C:4A:E3:56:AD:5A:F7:3A:63:38:0E:7B:4F:C0:E1:42:D6:5E:28:89:A9:F9:17:23:4E:9C:74:BF:58
+
+You only do this ONCE per app. The same signing key is used
+for every future build. No need to update on each build.
+
+PUBLISHING ON GOOGLE PLAY? Play re-signs your app with its
+own key, so an install from Play has a DIFFERENT fingerprint.
+Play Console > your app > Test and release > App integrity >
+"App signing key certificate": add that SHA-1 and SHA-256
+to the same Firebase Android app too, or sign-in fails for
+everyone who installs from Play.
+
+AppMint Signing Key - README
+============================
+
+Files in this folder:
+
+  upload_cert.pem        - the certificate only (safe to share, use for Play Console reset)
+  signing_key_info.txt   - this file
+
+The private signing key is NOT in Downloads. It stays inside
+AppMint, which signs every build of this app with it. If you
+need the key file (Android Studio or another tool), open the
+Signing Key step and tap "Save my signing key" - you choose
+its password.
+
+--------------------------------------------------
+WHICH FILE GOES WHERE
+--------------------------------------------------
+
+1) NORMAL SIGNED UPLOAD (most users):
+   Just upload the AAB file (app-release.aab) to Play Console.
+   You do NOT need any key file for that.
+
+2) "WRONG UPLOAD KEY" ERROR on Play Console:
+   Go to Play Console > Test and release > App integrity >
+   App signing > Request upload key reset.
+   Upload the "upload_cert.pem" file from this folder.
+   Google reviews within 24-48 hours.
+
+3) USING IN ANDROID STUDIO (advanced):
+   Save the key (Signing Key step > Save my signing key), then
+   Build > Generate Signed Bundle/APK > select that .p12 and
+   enter the password you chose.
+
+--------------------------------------------------
+SECURITY
+--------------------------------------------------
+
+  A saved .p12        - KEEP PRIVATE. Anyone with the file and
+                        its password can sign updates to your app.
+  upload_cert.pem     - Safe to share. Contains only the
+                        public certificate; no private key.
