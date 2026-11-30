@@ -1,0 +1,2812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroRent &amp; Buy — Electronics Marketplace, Rental &amp; Map Discovery</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet.js CSS for Interactive Nearby Devices Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.96) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: modalPop 0.2s ease-out forwards;
+    }
+
+    @keyframes toastSlide {
+      0% { opacity: 0; transform: translateX(24px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    .animate-toast {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+
+    /* Pulsing "You are here" marker for Leaflet Map */
+    @keyframes pulseRing {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      70% { transform: scale(2.2); opacity: 0; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .user-location-marker {
+      position: relative;
+      width: 18px;
+      height: 18px;
+    }
+    .user-location-marker .pulse {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: rgba(16, 185, 129, 0.55);
+      animation: pulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    .user-location-marker .dot {
+      position: absolute;
+      inset: 2px;
+      border-radius: 9999px;
+      background-color: #10b981;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.45);
+    }
+
+    /* Custom price pill markers on Leaflet Map */
+    .price-pin {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+      border: 2px solid #ffffff;
+      transition: transform 0.15s ease;
+    }
+    .price-pin:hover {
+      transform: scale(1.08);
+      z-index: 999 !important;
+    }
+    .price-pin.available {
+      background: linear-gradient(135deg, #4f46e5, #2563eb);
+      color: #ffffff;
+    }
+    .price-pin.rented {
+      background: #475569;
+      color: #e2e8f0;
+    }
+
+    /* Clean Leaflet popup styling */
+    .leaflet-popup-content-wrapper {
+      border-radius: 18px !important;
+      padding: 0 !important;
+      overflow: hidden;
+      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.22) !important;
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 268px !important;
+    }
+    .leaflet-popup-close-button {
+      color: #ffffff !important;
+      background: rgba(15, 23, 42, 0.6) !important;
+      border-radius: 9999px;
+      width: 24px !important;
+      height: 24px !important;
+      top: 8px !important;
+      right: 8px !important;
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px !important;
+      padding: 0 !important;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- STICKY HEADER & PERMANENT TOP-LEFT ATTRIBUTION                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-slate-950 text-white border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+
+        <!-- TOP-LEFT PERMANENT ATTRIBUTION + BRAND -->
+        <div class="flex items-center gap-3 min-w-0">
+          <!-- Mandatory Attribution Badge -->
+          <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-900 border border-indigo-500/45 rounded-xl px-3 py-1.5 shadow-inner shrink-0 max-w-full">
+            <p class="text-[11px] sm:text-xs font-extrabold tracking-wide text-indigo-300 leading-tight">
+              This project made by KARNATI THILAK GOUD
+            </p>
+            <p class="text-[10px] sm:text-[11px] font-semibold text-slate-300 leading-tight mt-0.5">
+              scolar no.: 26U010145 FoCP(CSE-1003)
+            </p>
+          </div>
+
+          <!-- Brand Logo -->
+          <button id="brandHomeBtn" type="button" class="hidden xl:flex items-center gap-2 text-left group focus:outline-none">
+            <span class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center shadow-md shadow-indigo-600/30 group-hover:scale-105 transition">
+              <i class="fa-solid fa-microchip text-white text-base"></i>
+            </span>
+            <div>
+              <span class="block text-base font-extrabold tracking-tight text-white leading-none">
+                ElectroRent <span class="text-indigo-400">&amp; Buy</span>
+              </span>
+              <span class="block text-[10px] text-slate-400 font-medium mt-0.5">Peer-to-Peer Tech Hub</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- RIGHT NAVIGATION & QUICK TOOLS -->
+        <div class="flex items-center flex-wrap gap-2">
+          <!-- Location Switcher -->
+          <button
+            id="headerLocationBtn"
+            type="button"
+            title="Change Location or Refresh GPS"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 transition"
+          >
+            <i class="fa-solid fa-location-dot text-emerald-400"></i>
+            <span id="headerLocationText" class="max-w-[105px] sm:max-w-[140px] truncate">Set Location</span>
+          </button>
+
+          <!-- Primary View Navigation -->
+          <nav class="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
+            <button id="navMarketplaceBtn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-indigo-600 text-white shadow-sm">
+              <i class="fa-solid fa-store sm:mr-1"></i><span class="hidden sm:inline">Marketplace</span>
+            </button>
+            <button id="navReviewsBtn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+              <i class="fa-solid fa-shield-heart sm:mr-1"></i><span class="hidden sm:inline">Trust Reviews</span>
+            </button>
+            <button id="navDashboardBtn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+              <i class="fa-solid fa-gauge-high sm:mr-1"></i><span class="hidden sm:inline">Dashboard</span>
+            </button>
+          </nav>
+
+          <!-- Standalone Security Deposit Calculator Button -->
+          <button
+            id="openDepositCalcBtn"
+            type="button"
+            title="Security Deposit & Rent Estimator"
+            class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-bold transition flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-calculator"></i>
+            <span class="hidden md:inline">Deposit Calc</span>
+          </button>
+
+          <!-- List Device CTA -->
+          <button
+            id="openListDeviceBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-plus"></i>
+            <span>List Device</span>
+          </button>
+
+          <!-- Logout / Account Quick Button -->
+          <button
+            id="headerLogoutBtn"
+            type="button"
+            title="Switch Account / Logout"
+            class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-600/90 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden lg:inline">Logout</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT CONTAINER                                                -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: MARKETPLACE (GRID VIEW + INTERACTIVE MAP VIEW)              -->
+    <!-- =================================================================== -->
+    <section id="marketplaceView" class="space-y-6">
+
+      <!-- Hero Banner -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-6 sm:p-8 shadow-xl border border-slate-800">
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div class="max-w-2xl space-y-3">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
+              <i class="fa-solid fa-map-location-dot text-emerald-400"></i>
+              <span>Live Nearby Map Discovery &amp; Smart Security Deposit Protection</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+              Buy or Rent Verified Tech <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-sky-400">Around You</span>
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Explore laptops, DSLR cameras, drones, gaming consoles, audio gear, and robotics kits. Compare Buy vs. Rent prices, inspect refundable security deposits, or view devices live on the interactive map.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 shrink-0">
+            <div class="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5 text-center">
+              <p id="statTotalDevices" class="text-xl sm:text-2xl font-extrabold text-white">8</p>
+              <p class="text-[11px] text-slate-400 font-medium mt-0.5">Devices</p>
+            </div>
+            <div class="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5 text-center">
+              <p id="statAvailableDevices" class="text-xl sm:text-2xl font-extrabold text-emerald-400">7</p>
+              <p class="text-[11px] text-slate-400 font-medium mt-0.5">Available</p>
+            </div>
+            <div class="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-3.5 text-center">
+              <p id="statAvgRating" class="text-xl sm:text-2xl font-extrabold text-amber-400">4.9★</p>
+              <p class="text-[11px] text-slate-400 font-medium mt-0.5">Trust Score</p>
+            </div>
+          </div>
+        </div>
+        <div class="pointer-events-none absolute -right-20 -top-20 w-72 h-72 rounded-full bg-indigo-600/20 blur-3xl"></div>
+      </div>
+
+      <!-- Marketplace Toolbar: Search, Radius, Sort, Available Only, Grid/Map Toggle -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-col lg:flex-row gap-3">
+          <!-- Search Bar -->
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search MacBook, Sony A7 IV, Drone, PS5, Bose, Arduino, GoPro..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm outline-none transition"
+            />
+          </div>
+
+          <!-- Controls Row -->
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <!-- Distance Radius Filter -->
+            <div class="relative">
+              <select
+                id="radiusSelect"
+                class="pl-3 pr-7 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 focus:border-indigo-500 outline-none"
+              >
+                <option value="all">Radius: Any Distance</option>
+                <option value="5">Within 5 km</option>
+                <option value="15">Within 15 km</option>
+                <option value="30">Within 30 km</option>
+              </select>
+            </div>
+
+            <!-- Sort Filter -->
+            <select
+              id="sortSelect"
+              class="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 focus:border-indigo-500 outline-none"
+            >
+              <option value="nearest">Sort: Nearest First</option>
+              <option value="rentLow">Rent: Low to High</option>
+              <option value="buyLow">Buy Price: Low to High</option>
+              <option value="ratingHigh">Highest Rated</option>
+            </select>
+
+            <!-- Available Only Toggle -->
+            <label class="inline-flex items-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none">
+              <input id="availableOnlyToggle" type="checkbox" class="sr-only peer" />
+              <div class="relative w-8 h-4.5 bg-slate-300 peer-checked:bg-emerald-500 rounded-full transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+              <span class="text-xs font-semibold text-slate-700 whitespace-nowrap">Available Only</span>
+            </label>
+
+            <!-- Grid View vs Map View Switch -->
+            <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 ml-auto">
+              <button
+                id="btnGridView"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white shadow-sm flex items-center gap-1.5"
+              >
+                <i class="fa-solid fa-grip"></i> Grid View
+              </button>
+              <button
+                id="btnMapView"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5"
+              >
+                <i class="fa-solid fa-map-location-dot"></i> Map View
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto pb-1">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- INTERACTIVE MAP VIEW CONTAINER -->
+      <div id="mapViewContainer" class="hidden space-y-3">
+        <div class="relative rounded-3xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100">
+          <!-- Floating Map Status Bar -->
+          <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between gap-2 pointer-events-none flex-wrap">
+            <div class="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-950/90 backdrop-blur-md text-white text-xs font-bold shadow-lg border border-white/10">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="mapNearbyCount">8 nearby devices shown</span>
+              <span class="text-slate-400 hidden sm:inline">• Click any price pin for details</span>
+            </div>
+
+            <button
+              id="recenterMapBtn"
+              type="button"
+              class="pointer-events-auto px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-lg border border-slate-200 flex items-center gap-1.5 transition"
+            >
+              <i class="fa-solid fa-crosshairs text-indigo-600"></i> Recenter on Me
+            </button>
+          </div>
+
+          <!-- Leaflet Map Mount Point -->
+          <div id="nearbyMap" class="w-full h-[500px] sm:h-[580px] z-10"></div>
+        </div>
+      </div>
+
+      <!-- GRID VIEW CONTAINER -->
+      <div id="devicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <!-- Dynamically populated -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyMarketplaceState" class="hidden bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-box-open"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-800">No devices match your filters</h3>
+        <p class="text-sm text-slate-500 max-w-md mx-auto">
+          Try expanding your distance radius, clearing your search, or turning off the Available Only filter.
+        </p>
+        <button id="resetFiltersBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+          Reset All Filters
+        </button>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: GLOBAL TRUST REVIEWS HUB                                    -->
+    <!-- =================================================================== -->
+    <section id="reviewsHubView" class="hidden space-y-6">
+      <div class="bg-gradient-to-r from-slate-950 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+            <i class="fa-solid fa-shield-check"></i> Verified Community Trust Ledger
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold">Renter &amp; Owner Trust Reviews</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-xl">
+            Every review is tagged as either a <strong class="text-indigo-300">Verified Renter</strong> or <strong class="text-emerald-300">Device Owner</strong> so both sides of a transaction build transparent credibility.
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="px-4 py-3 rounded-2xl bg-white/10 border border-white/15 text-center">
+            <p id="hubTotalReviews" class="text-2xl font-extrabold text-amber-400">0</p>
+            <p class="text-[11px] text-slate-300 font-medium">Total Reviews</p>
+          </div>
+          <div class="px-4 py-3 rounded-2xl bg-white/10 border border-white/15 text-center">
+            <p id="hubAvgRating" class="text-2xl font-extrabold text-white">5.0★</p>
+            <p class="text-[11px] text-slate-300 font-medium">Avg Score</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Role Pills -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button data-review-filter="ALL" class="hub-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white">All Reviews</button>
+        <button data-review-filter="Verified Renter" class="hub-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">Verified Renters</button>
+        <button data-review-filter="Device Owner" class="hub-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">Device Owners</button>
+      </div>
+
+      <div id="globalReviewsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Dynamically populated -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: SECURE USER DASHBOARD                                       -->
+    <!-- =================================================================== -->
+    <section id="dashboardView" class="hidden space-y-6">
+
+      <!-- Dashboard Profile Banner -->
+      <div class="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-800 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div id="dashAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-2xl font-extrabold uppercase shadow-lg">
+              U
+            </div>
+            <div>
+              <h2 id="dashUserName" class="text-xl sm:text-2xl font-extrabold">User Dashboard</h2>
+              <p id="dashUserEmail" class="text-sm text-indigo-300 font-medium">user@gmail.com</p>
+              <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
+                <i class="fa-solid fa-location-dot text-emerald-400"></i>
+                <span id="dashUserLocation">Location not set</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="dashListNewBtn" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2">
+              <i class="fa-solid fa-plus"></i> List New Device
+            </button>
+            <button id="dashChangeLocBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+              <i class="fa-solid fa-location-crosshairs text-emerald-400"></i> Change Location
+            </button>
+          </div>
+        </div>
+
+        <!-- Dashboard Summary Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-800">
+          <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <p class="text-xs text-slate-400 font-semibold">My Listed Devices</p>
+            <p id="dashStatListings" class="text-2xl font-extrabold text-white mt-1">0</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <p class="text-xs text-slate-400 font-semibold">Active Rentals &amp; Orders</p>
+            <p id="dashStatOrders" class="text-2xl font-extrabold text-indigo-400 mt-1">0</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <p class="text-xs text-slate-400 font-semibold">Refundable Deposits Held</p>
+            <p id="dashStatDeposits" class="text-2xl font-extrabold text-emerald-400 mt-1">₹0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashboard Tabs -->
+      <div class="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
+        <button data-dash-tab="listings" class="dash-tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white transition whitespace-nowrap">
+          <i class="fa-solid fa-laptop-file mr-1.5"></i>My Listed Devices (<span id="countMyListings">0</span>)
+        </button>
+        <button data-dash-tab="orders" class="dash-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition whitespace-nowrap">
+          <i class="fa-solid fa-receipt mr-1.5"></i>My Rentals &amp; Purchases (<span id="countMyOrders">0</span>)
+        </button>
+        <button data-dash-tab="settings" class="dash-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition whitespace-nowrap">
+          <i class="fa-solid fa-user-shield mr-1.5"></i>Location &amp; Account
+        </button>
+      </div>
+
+      <!-- Tab 1: My Listed Devices -->
+      <div id="dashTabListings" class="space-y-4">
+        <div id="myListingsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Tab 2: My Rentals & Purchases -->
+      <div id="dashTabOrders" class="hidden space-y-4">
+        <div id="myOrdersContainer" class="space-y-3"></div>
+      </div>
+
+      <!-- Tab 3: Location & Account Settings -->
+      <div id="dashTabSettings" class="hidden">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl space-y-5">
+          <h3 class="text-lg font-extrabold text-slate-900">Account &amp; Location Services</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="text-xs text-slate-500 font-medium">Name</p>
+              <p id="settingsName" class="font-bold text-slate-900 mt-0.5">—</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="text-xs text-slate-500 font-medium">Verified Gmail</p>
+              <p id="settingsEmail" class="font-bold text-indigo-600 mt-0.5 break-all">—</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2">
+              <p class="text-xs text-slate-500 font-medium">Active Discovery Coordinates</p>
+              <p id="settingsLocation" class="font-bold text-emerald-700 mt-0.5">—</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200">
+            <button id="settingsDetectGpsBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-2">
+              <i class="fa-solid fa-crosshairs"></i> Refresh Live GPS
+            </button>
+            <select id="settingsCitySelect" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">
+              <option value="">Switch City Manually...</option>
+              <option value="Hyderabad">Hyderabad, Telangana</option>
+              <option value="Bhopal">Bhopal, Madhya Pradesh</option>
+              <option value="Bengaluru">Bengaluru, Karnataka</option>
+              <option value="Mumbai">Mumbai, Maharashtra</option>
+              <option value="Delhi">New Delhi, Delhi</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-950 text-slate-400 border-t border-slate-800 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <p><strong class="text-white">ElectroRent &amp; Buy</strong> — Peer-to-Peer Electronics Marketplace &amp; Rental Platform.</p>
+      <p class="text-indigo-300 font-semibold">This project made by KARNATI THILAK GOUD • scolar no.: 26U010145 FoCP(CSE-1003)</p>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: FIRST-LAUNCH ONBOARDING (GMAIL + LOCATION SERVICES)          -->
+  <!-- ===================================================================== -->
+  <div id="onboardingModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-modal">
+      <div class="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 p-6 text-white">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center text-xl shadow-lg">
+            <i class="fa-solid fa-microchip"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-extrabold tracking-tight">Welcome to ElectroRent &amp; Buy</h2>
+            <p class="text-xs text-indigo-300 font-medium">Sign in with Gmail &amp; enable location for nearby gear</p>
+          </div>
+        </div>
+      </div>
+
+      <form id="onboardingForm" class="p-6 space-y-5" novalidate>
+        <!-- Gmail Login -->
+        <div class="space-y-3">
+          <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600">
+            <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[11px]">1</span>
+            <span>Gmail Account Sign-In</span>
+          </div>
+
+          <div>
+            <label for="onboardName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name <span class="text-rose-500">*</span></label>
+            <input id="onboardName" type="text" required placeholder="e.g., Karnati Thilak Goud" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm outline-none" />
+          </div>
+
+          <div>
+            <label for="onboardEmail" class="block text-xs font-semibold text-slate-700 mb-1">Gmail Address <span class="text-rose-500">*</span></label>
+            <div class="relative">
+              <i class="fa-brands fa-google absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input id="onboardEmail" type="email" required placeholder="yourname@gmail.com" class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-sm outline-none" />
+            </div>
+            <p id="onboardEmailError" class="hidden text-xs text-rose-600 font-semibold mt-1">Please enter a valid @gmail.com email address.</p>
+          </div>
+        </div>
+
+        <!-- Location Services -->
+        <div class="space-y-3 pt-2 border-t border-slate-200">
+          <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600">
+            <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[11px]">2</span>
+            <span>Location Services (Nearby Map &amp; Distance)</span>
+          </div>
+
+          <button id="enableLocationBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-sm font-bold transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-location-crosshairs"></i>
+            <span id="enableLocationBtnText">Enable Live GPS Location</span>
+          </button>
+
+          <div id="onboardLocationStatus" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span id="onboardLocationStatusText" class="font-semibold"></span>
+          </div>
+
+          <div>
+            <label for="onboardManualCity" class="block text-[11px] font-semibold text-slate-500 mb-1">Or select your city manually:</label>
+            <select id="onboardManualCity" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-700 focus:border-indigo-500 outline-none">
+              <option value="">-- Choose City --</option>
+              <option value="Hyderabad">Hyderabad, Telangana</option>
+              <option value="Bhopal">Bhopal, Madhya Pradesh</option>
+              <option value="Bengaluru">Bengaluru, Karnataka</option>
+              <option value="Mumbai">Mumbai, Maharashtra</option>
+              <option value="Delhi">New Delhi, Delhi</option>
+            </select>
+          </div>
+          <p id="onboardLocationError" class="hidden text-xs text-rose-600 font-semibold">Please enable GPS location or select a city to continue.</p>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-sm font-extrabold shadow-lg shadow-indigo-600/30 transition">
+          Enter Marketplace <i class="fa-solid fa-arrow-right ml-1.5"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: STANDALONE SECURITY DEPOSIT & RENT CALCULATOR                -->
+  <!-- ===================================================================== -->
+  <div id="depositCalcModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-modal my-auto">
+      <div class="bg-gradient-to-r from-slate-950 to-indigo-950 px-6 py-4 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-calculator text-indigo-400"></i> Security Deposit &amp; Rent Calculator
+          </h3>
+          <p class="text-xs text-slate-300">Estimate recommended daily rent &amp; refundable security deposit</p>
+        </div>
+        <button type="button" data-close-modal="depositCalcModal" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="calcBuyPrice" class="block text-xs font-bold text-slate-700 mb-1">Device Original Value (₹)</label>
+            <input id="calcBuyPrice" type="number" min="1000" step="500" value="80000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:border-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label for="calcCategory" class="block text-xs font-bold text-slate-700 mb-1">Device Category</label>
+            <select id="calcCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:border-indigo-500 outline-none">
+              <option value="Laptops">Laptops (Standard Risk)</option>
+              <option value="Cameras">Cameras (High Precision)</option>
+              <option value="Drones">Drones (Flight Risk)</option>
+              <option value="Gaming">Gaming Consoles</option>
+              <option value="Audio">Audio Gear</option>
+              <option value="Robotics/DIY">Robotics / DIY Kits</option>
+            </select>
+          </div>
+          <div>
+            <label for="calcCondition" class="block text-xs font-bold text-slate-700 mb-1">Condition</label>
+            <select id="calcCondition" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:border-indigo-500 outline-none">
+              <option value="Like New">Like New</option>
+              <option value="Excellent">Excellent</option>
+              <option value="Good">Good</option>
+            </select>
+          </div>
+          <div>
+            <label for="calcDays" class="block text-xs font-bold text-slate-700 mb-1">Rental Days: <span id="calcDaysLabel" class="text-indigo-600">5 Days</span></label>
+            <input id="calcDays" type="range" min="1" max="30" value="5" class="w-full accent-indigo-600 mt-2 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Damage Protection Toggle -->
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 cursor-pointer">
+          <div>
+            <p class="text-xs font-extrabold text-indigo-950">Zero-Stress Damage Protection (₹99/day)</p>
+            <p class="text-[11px] text-indigo-700">Reduces your refundable security deposit by 40%</p>
+          </div>
+          <input id="calcDamageWaiver" type="checkbox" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer" />
+        </label>
+
+        <!-- Live Calculated Output -->
+        <div class="rounded-2xl bg-slate-900 text-white p-5 space-y-3">
+          <div class="grid grid-cols-2 gap-3 pb-3 border-b border-slate-700">
+            <div>
+              <p class="text-[11px] text-slate-400 font-semibold">Recommended Daily Rent</p>
+              <p id="calcOutDailyRent" class="text-xl font-extrabold text-indigo-400">₹800/day</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-slate-400 font-semibold">Refundable Security Deposit</p>
+              <p id="calcOutDeposit" class="text-xl font-extrabold text-emerald-400">₹12,000</p>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between text-slate-300">
+              <span>Rental Subtotal (<span id="calcOutDays">5</span> days)</span>
+              <span id="calcOutRentSubtotal" class="font-bold text-white">₹4,000</span>
+            </div>
+            <div class="flex justify-between text-slate-300">
+              <span>Optional Damage Waiver</span>
+              <span id="calcOutWaiver" class="font-bold text-white">₹0</span>
+            </div>
+            <div class="flex justify-between text-sm font-extrabold pt-2 border-t border-slate-700">
+              <span>Total Payable Today</span>
+              <span id="calcOutTotalToday" class="text-amber-400">₹16,000</span>
+            </div>
+            <div class="flex justify-between text-xs font-bold text-emerald-400">
+              <span>100% Refunded Upon Safe Return</span>
+              <span id="calcOutRefund">₹12,000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: UPLOAD / LIST YOUR ELECTRONIC DEVICE                         -->
+  <!-- ===================================================================== -->
+  <div id="listDeviceModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-modal my-auto max-h-[92vh] flex flex-col">
+      <div class="bg-slate-900 px-6 py-4 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up text-indigo-400"></i> List Your Electronic Device
+          </h3>
+          <p class="text-xs text-slate-400">Device appears immediately in Grid View &amp; Nearby Map View</p>
+        </div>
+        <button type="button" data-close-modal="listDeviceModal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="listDeviceForm" class="p-6 space-y-4 overflow-y-auto" novalidate>
+        <!-- Clear Photo Upload (Compulsory) -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Clear Device Photo <span class="text-rose-500">* (Required)</span></label>
+          <div class="flex flex-col sm:flex-row items-center gap-4 p-3.5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50">
+            <div id="photoPreviewBox" class="w-28 h-24 rounded-xl bg-slate-200 overflow-hidden flex items-center justify-center shrink-0 text-slate-400">
+              <i class="fa-solid fa-image text-2xl"></i>
+            </div>
+            <div class="flex-1 text-center sm:text-left space-y-1.5">
+              <input id="devicePhotoInput" type="file" accept="image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer" />
+              <p class="text-[11px] text-slate-500">Upload a clear photo of your device (JPG/PNG).</p>
+            </div>
+          </div>
+          <p id="errDevicePhoto" class="hidden text-xs text-rose-600 font-semibold mt-1">Please upload a clear photo of your device.</p>
+        </div>
+
+        <!-- Name, Category, Condition -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="deviceNameInput" class="block text-xs font-bold text-slate-700 mb-1">Device Name <span class="text-rose-500">*</span></label>
+            <input id="deviceNameInput" type="text" placeholder="e.g., Canon EOS R50 Mirrorless Camera" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 text-sm outline-none" />
+            <p id="errDeviceName" class="hidden text-xs text-rose-600 font-semibold mt-1">Device name is required.</p>
+          </div>
+          <div>
+            <label for="deviceConditionInput" class="block text-xs font-bold text-slate-700 mb-1">Condition</label>
+            <select id="deviceConditionInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm outline-none">
+              <option value="Like New">Like New</option>
+              <option value="Excellent">Excellent</option>
+              <option value="Good">Good</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="deviceCategoryInput" class="block text-xs font-bold text-slate-700 mb-1">Category <span class="text-rose-500">*</span></label>
+            <select id="deviceCategoryInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm outline-none">
+              <option value="Laptops">Laptops</option>
+              <option value="Cameras">Cameras</option>
+              <option value="Drones">Drones</option>
+              <option value="Gaming">Gaming</option>
+              <option value="Audio">Audio</option>
+              <option value="Robotics/DIY">Robotics/DIY</option>
+            </select>
+          </div>
+          <div>
+            <label for="deviceBuyPriceInput" class="block text-xs font-bold text-slate-700 mb-1">Original Buy Price (₹) <span class="text-rose-500">*</span></label>
+            <input id="deviceBuyPriceInput" type="number" min="500" placeholder="e.g., 65000" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 text-sm outline-none" />
+            <p id="errDeviceBuyPrice" class="hidden text-xs text-rose-600 font-semibold mt-1">Valid price required.</p>
+          </div>
+          <div>
+            <label for="deviceRentPriceInput" class="block text-xs font-bold text-slate-700 mb-1">Daily Rent (₹/day) <span class="text-rose-500">*</span></label>
+            <input id="deviceRentPriceInput" type="number" min="50" placeholder="e.g., 750" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 text-sm outline-none" />
+            <p id="errDeviceRentPrice" class="hidden text-xs text-rose-600 font-semibold mt-1">Valid rate required.</p>
+          </div>
+        </div>
+
+        <!-- Live Auto-Calculated Security Deposit Preview -->
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-emerald-900">
+            <i class="fa-solid fa-shield-halved text-emerald-600 text-base"></i>
+            <span>Auto-Calculated Refundable Security Deposit for Renters:</span>
+          </div>
+          <span id="listingDepositPreview" class="font-extrabold text-emerald-700 text-sm shrink-0">₹0</span>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label for="deviceDescInput" class="block text-xs font-bold text-slate-700 mb-1">Description &amp; Included Accessories <span class="text-rose-500">*</span></label>
+          <textarea id="deviceDescInput" rows="2" placeholder="Specs, charger, bag, warranty, or handover instructions..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 text-sm outline-none"></textarea>
+          <p id="errDeviceDesc" class="hidden text-xs text-rose-600 font-semibold mt-1">Please add a short description.</p>
+        </div>
+
+        <!-- Compulsory Mobile Number -->
+        <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-1.5">
+          <label for="devicePhoneInput" class="block text-xs font-extrabold text-indigo-950">
+            <i class="fa-solid fa-phone mr-1 text-indigo-600"></i> Owner Mobile Number <span class="text-rose-600">* (Compulsory 10 Digits)</span>
+          </label>
+          <div class="flex items-center">
+            <span class="px-3 py-2.5 rounded-l-xl bg-slate-200 border border-r-0 border-slate-300 text-sm font-bold text-slate-700">+91</span>
+            <input id="devicePhoneInput" type="tel" maxlength="10" placeholder="10-digit mobile number (e.g., 9876543210)" class="w-full px-3.5 py-2.5 rounded-r-xl border border-slate-300 bg-white focus:border-indigo-500 text-sm outline-none" />
+          </div>
+          <p id="errDevicePhone" class="hidden text-xs text-rose-600 font-semibold">Compulsory: Enter a valid 10-digit mobile number.</p>
+        </div>
+
+        <!-- Location Access Coordinates Attachment -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label class="text-xs font-extrabold text-slate-800">
+              <i class="fa-solid fa-map-pin mr-1 text-emerald-600"></i> Device Map Location <span class="text-rose-600">*</span>
+            </label>
+            <button id="attachListingGpsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-crosshairs"></i> Refresh Live GPS
+            </button>
+          </div>
+          <input id="deviceLocationInput" type="text" readonly class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700" />
+          <p id="errDeviceLocation" class="hidden text-xs text-rose-600 font-semibold">Location coordinates are required to plot your device on the map.</p>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" data-close-modal="listDeviceModal" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-md shadow-indigo-600/25">
+            Publish to Marketplace &amp; Map
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: BUY NOW CHECKOUT MODAL                                       -->
+  <!-- ===================================================================== -->
+  <div id="buyModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-modal">
+      <div class="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
+        <h3 class="text-base font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-bag-shopping text-indigo-400"></i> Buy Electronic Device
+        </h3>
+        <button type="button" data-close-modal="buyModal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="buyModalContent" class="p-6 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: RENT NOW MODAL (WITH INTEGRATED SECURITY DEPOSIT CALCULATOR) -->
+  <!-- ===================================================================== -->
+  <div id="rentModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-modal my-auto max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-indigo-900 to-slate-900 px-6 py-4 text-white flex items-center justify-between shrink-0">
+        <h3 class="text-base font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-calendar-check text-emerald-400"></i> Rent Device &amp; Deposit Breakdown
+        </h3>
+        <button type="button" data-close-modal="rentModal" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="rentModalContent" class="p-6 space-y-4 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: DEVICE DETAILS & TRUST REVIEWS MODAL                         -->
+  <!-- ===================================================================== -->
+  <div id="detailsModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-modal my-auto max-h-[92vh] flex flex-col">
+      <div class="bg-slate-900 px-6 py-4 text-white flex items-center justify-between shrink-0">
+        <h3 id="detailsModalTitle" class="text-base sm:text-lg font-extrabold truncate pr-4">Device Details &amp; Reviews</h3>
+        <button type="button" data-close-modal="detailsModal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="detailsModalContent" class="p-6 space-y-6 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 7: CUSTOM CONFIRMATION MODAL (NEVER USES BROWSER confirm())     -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-modal">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h4 id="confirmTitle" class="text-base font-extrabold text-slate-900">Confirm Action</h4>
+          <p id="confirmMessage" class="text-xs text-slate-500 mt-0.5">Are you sure?</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100">Cancel</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Yes, Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION STACK -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs sm:max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Leaflet.js Script -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (LOCALSTORAGE, LEAFLET MAP, DEPOSIT ENGINE)         -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      // =======================================================================
+      // 1. CITY COORDINATE PRESETS & STORAGE KEYS
+      // =======================================================================
+      const STORAGE_KEYS = {
+        USER: "electrorent_user_v2",
+        DEVICES: "electrorent_devices_v2",
+        ORDERS: "electrorent_orders_v2"
+      };
+
+      const CITIES = {
+        Hyderabad: { label: "Hyderabad, Telangana", lat: 17.3850, lng: 78.4867 },
+        Bhopal:    { label: "Bhopal, Madhya Pradesh", lat: 23.2599, lng: 77.4126 },
+        Bengaluru: { label: "Bengaluru, Karnataka", lat: 12.9716, lng: 77.5946 },
+        Mumbai:    { label: "Mumbai, Maharashtra", lat: 19.0760, lng: 72.8777 },
+        Delhi:     { label: "New Delhi, Delhi", lat: 28.6139, lng: 77.2090 }
+      };
+
+      const CATEGORIES = ["All", "Laptops", "Cameras", "Drones", "Gaming", "Audio", "Robotics/DIY"];
+
+      // Pre-populated 8 realistic electronic devices with relative offsets (dLat, dLng)
+      // so they automatically sit around the user's chosen/GPS city!
+      const SEED_DEVICES = [
+        {
+          id: "dev_macbook_m3",
+          name: "MacBook Pro 14\" M3 Pro (18GB / 512GB)",
+          category: "Laptops",
+          condition: "Like New",
+          description: "Space Black MacBook Pro M3 Pro with Liquid Retina XDR display, 70W MagSafe charger, and sleeve. Great for coding, AI/ML, and 4K editing.",
+          image: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 184900,
+          rentPrice: 1450,
+          ownerName: "Aarav Sharma",
+          ownerEmail: "aarav.sharma@gmail.com",
+          ownerPhone: "9848012345",
+          areaHint: "Tech Corridor",
+          dLat: 0.018,
+          dLng: 0.022,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_101",
+              author: "Priya Nair",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "Spotless MacBook with 100% battery health. Security deposit was refunded instantly upon return!",
+              date: "2026-11-18"
+            },
+            {
+              id: "rev_102",
+              author: "Aarav Sharma",
+              role: "Device Owner",
+              rating: 5,
+              comment: "Priya took great care of the laptop and returned it ahead of time. Highly trustworthy renter.",
+              date: "2026-11-19"
+            }
+          ]
+        },
+        {
+          id: "dev_sony_a7iv",
+          name: "Sony Alpha A7 IV Mirrorless DSLR + 28-70mm Lens",
+          category: "Cameras",
+          condition: "Excellent",
+          description: "33MP full-frame mirrorless camera with 4K 60p video, 2 extra batteries, 128GB V60 SD card, and padded camera bag.",
+          image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 214990,
+          rentPrice: 1800,
+          ownerName: "Rohan Verma",
+          ownerEmail: "rohan.verma@gmail.com",
+          ownerPhone: "9826054321",
+          areaHint: "Central Plaza",
+          dLat: -0.024,
+          dLng: 0.031,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_103",
+              author: "Sneha Reddy",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "Shot our college fest with this A7 IV. Crystal clear autofocus and extra batteries were a lifesaver.",
+              date: "2026-11-21"
+            }
+          ]
+        },
+        {
+          id: "dev_dji_mini4",
+          name: "DJI Mini 4 Pro Drone (Fly More Combo)",
+          category: "Drones",
+          condition: "Like New",
+          description: "Under-249g foldable 4K HDR drone with RC 2 screen remote, omnidirectional obstacle avoidance, 3 batteries, and ND filters.",
+          image: "https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 108500,
+          rentPrice: 1200,
+          ownerName: "Vikram Deshmukh",
+          ownerEmail: "vikram.d@gmail.com",
+          ownerPhone: "9900112233",
+          areaHint: "Lakeview Sector",
+          dLat: 0.068,
+          dLng: -0.042,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_104",
+              author: "Karan Malhotra",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "Smooth aerial footage and all 3 flight batteries were fully charged at pickup.",
+              date: "2026-11-12"
+            }
+          ]
+        },
+        {
+          id: "dev_ps5_slim",
+          name: "PlayStation 5 Slim (1TB) + 2 DualSense Controllers",
+          category: "Gaming",
+          condition: "Excellent",
+          description: "PS5 Slim Disc Edition bundled with 2 wireless DualSense controllers, HDMI 2.1 cable, and top AAA games for weekend gaming.",
+          image: "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 54990,
+          rentPrice: 650,
+          ownerName: "Siddharth Rao",
+          ownerEmail: "sid.rao@gmail.com",
+          ownerPhone: "9701234567",
+          areaHint: "University Enclave",
+          dLat: -0.012,
+          dLng: -0.019,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_105",
+              author: "Aditya Joshi",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "Rented for a 3-day hostel FIFA tournament. Zero controller drift and super quick handover!",
+              date: "2026-11-24"
+            }
+          ]
+        },
+        {
+          id: "dev_bose_qc_ultra",
+          name: "Bose QuietComfort Ultra Wireless ANC Headphones",
+          category: "Audio",
+          condition: "Like New",
+          description: "World-class noise cancellation with Spatial Audio, 24-hour battery life, USB-C cable, and hard travel case.",
+          image: "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 35900,
+          rentPrice: 350,
+          ownerName: "Nikhil Menon",
+          ownerEmail: "nikhil.menon@gmail.com",
+          ownerPhone: "9840987654",
+          areaHint: "Green Park Avenue",
+          dLat: 0.036,
+          dLng: -0.015,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_106",
+              author: "Tanvi Shah",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "Sanitized earcups and unbelievable noise cancellation for my overnight train journey.",
+              date: "2026-11-14"
+            }
+          ]
+        },
+        {
+          id: "dev_arduino_robotics",
+          name: "Arduino Mega & IoT Sensor Robotics Kit (45-in-1)",
+          category: "Robotics/DIY",
+          condition: "Excellent",
+          description: "Engineering kit with Arduino Mega 2560, ESP32 Wi-Fi, ultrasonic/IR/DHT22 sensors, motor drivers, 4WD chassis, and jumper wires.",
+          image: "https://images.unsplash.com/photo-1553406830-ef2513450d76?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 6499,
+          rentPrice: 180,
+          ownerName: "Ananya Iyer",
+          ownerEmail: "ananya.iyer@gmail.com",
+          ownerPhone: "9811223344",
+          areaHint: "Engineering Hub",
+          dLat: 0.009,
+          dLng: -0.028,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_107",
+              author: "Rahul Mehta",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "Saved my FoCP hackathon prototype! Every sensor was neatly labeled and worked on the first try.",
+              date: "2026-11-26"
+            }
+          ]
+        },
+        {
+          id: "dev_ipad_pro_m4",
+          name: "iPad Pro 13\" M4 OLED + Apple Pencil Pro",
+          category: "Laptops",
+          condition: "Like New",
+          description: "Tandem OLED Ultra Retina XDR iPad Pro (256GB) with Apple Pencil Pro and Magic Keyboard. Ideal for CAD sketching and design.",
+          image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 129900,
+          rentPrice: 1100,
+          ownerName: "Ishita Banerjee",
+          ownerEmail: "ishita.b@gmail.com",
+          ownerPhone: "9830112244",
+          areaHint: "Metro Heights",
+          dLat: -0.095,
+          dLng: 0.072,
+          status: "Rented Out",
+          reviews: [
+            {
+              id: "rev_108",
+              author: "Riya Kapoor",
+              role: "Verified Renter",
+              rating: 5,
+              comment: "OLED display is breathtaking and Pencil Pro haptics feel amazing. Very polite owner.",
+              date: "2026-11-20"
+            }
+          ]
+        },
+        {
+          id: "dev_gopro_hero13",
+          name: "GoPro Hero 13 Black Creator Edition (5.3K)",
+          category: "Cameras",
+          condition: "Good",
+          description: "Waterproof 5.3K60 action camera with Volta battery grip, Enduro batteries, helmet mount, and waterproof housing.",
+          image: "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=800&q=80",
+          buyPrice: 44990,
+          rentPrice: 520,
+          ownerName: "Meera Kulkarni",
+          ownerEmail: "meera.k@gmail.com",
+          ownerPhone: "9822334455",
+          areaHint: "Adventure Square",
+          dLat: 0.145,
+          dLng: 0.095,
+          status: "Available",
+          reviews: [
+            {
+              id: "rev_109",
+              author: "Devansh Patel",
+              role: "Verified Renter",
+              rating: 4,
+              comment: "Took it on a weekend bike trip. HyperSmooth stabilization is rock solid!",
+              date: "2026-11-16"
+            }
+          ]
+        }
+      ];
+
+      // =======================================================================
+      // 2. APPLICATION STATE
+      // =======================================================================
+      const state = {
+        user: null, // { name, email, cityLabel, lat, lng }
+        devices: [],
+        orders: [],
+        activeView: "marketplace", // 'marketplace' | 'reviews' | 'dashboard'
+        marketplaceMode: "grid",   // 'grid' | 'map'
+        activeDashTab: "listings", // 'listings' | 'orders' | 'settings'
+        hubReviewFilter: "ALL",
+        filters: {
+          search: "",
+          category: "All",
+          availableOnly: false,
+          radiusKm: "all", // 'all' | '5' | '15' | '30'
+          sort: "nearest"
+        },
+        pendingOnboardCoords: null, // { cityLabel, lat, lng }
+        pendingListingCoords: null, // { cityLabel, lat, lng }
+        pendingPhotoDataUrl: "",
+        pendingConfirmCallback: null,
+        map: null,
+        mapMarkersLayer: null,
+        mapUserLayer: null
+      };
+
+      // =======================================================================
+      // 3. CORE MATH & FORMATTING HELPERS
+      // =======================================================================
+      function formatINR(amount) {
+        return "₹" + Math.round(Number(amount || 0)).toLocaleString("en-IN");
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      function getFallbackImage(name) {
+        const label = encodeURIComponent((name || "Device").slice(0, 22));
+        return `https://placehold.co/600x400/0f172a/818cf8?text=${label}`;
+      }
+
+      // Haversine formula to compute distance in km between two lat/lng points
+      function calculateDistanceKm(lat1, lng1, lat2, lng2) {
+        if ([lat1, lng1, lat2, lng2].some((v) => typeof v !== "number" || isNaN(v))) return 0;
+        const R = 6371;
+        const dLat = ((lat2 - lat1) * Math.PI) / 180;
+        const dLng = ((lng2 - lng1) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos((lat1 * Math.PI) / 180) *
+            Math.cos((lat2 * Math.PI) / 180) *
+            Math.sin(dLng / 2) *
+            Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return +(R * c).toFixed(1);
+      }
+
+      // Smart Refundable Security Deposit Engine
+      function calculateSecurityDeposit(buyPrice, category, withDamageProtection = false) {
+        const price = Math.max(0, Number(buyPrice) || 0);
+        const riskMultiplier = {
+          Drones: 0.18,
+          Cameras: 0.16,
+          Laptops: 0.15,
+          Gaming: 0.14,
+          Audio: 0.12,
+          "Robotics/DIY": 0.12
+        };
+        const rate = riskMultiplier[category] || 0.15;
+        // Base deposit ~15% of Buy Price, clamped between ₹500 and ₹25,000 for realism
+        let deposit = Math.round((price * rate) / 50) * 50;
+        if (price > 0) {
+          deposit = Math.max(500, Math.min(25000, deposit));
+        }
+        if (withDamageProtection) {
+          deposit = Math.round((deposit * 0.6) / 50) * 50; // 40% reduction
+        }
+        return deposit;
+      }
+
+      // Recommended Daily Rent Estimator for Standalone Calculator
+      function estimateDailyRent(buyPrice, category, condition) {
+        const price = Math.max(0, Number(buyPrice) || 0);
+        const baseRate = {
+          Drones: 0.012,
+          Cameras: 0.009,
+          Laptops: 0.008,
+          Gaming: 0.012,
+          Audio: 0.011,
+          "Robotics/DIY": 0.025
+        }[category] || 0.01;
+        const condFactor = condition === "Like New" ? 1.05 : condition === "Good" ? 0.88 : 1.0;
+        return Math.max(100, Math.round((price * baseRate * condFactor) / 10) * 10);
+      }
+
+      function getDeviceRating(device) {
+        const reviews = Array.isArray(device.reviews) ? device.reviews : [];
+        if (!reviews.length) return { avg: 0, count: 0 };
+        const sum = reviews.reduce((acc, r) => acc + Number(r.rating || 0), 0);
+        return { avg: +(sum / reviews.length).toFixed(1), count: reviews.length };
+      }
+
+      // Resolve actual coordinates for a device (supports both fixed user-uploaded coords & seed relative offsets)
+      function getDeviceCoords(device) {
+        const baseLat = state.user?.lat ?? CITIES.Hyderabad.lat;
+        const baseLng = state.user?.lng ?? CITIES.Hyderabad.lng;
+        if (typeof device.lat === "number" && typeof device.lng === "number") {
+          return { lat: device.lat, lng: device.lng };
+        }
+        return {
+          lat: baseLat + (device.dLat || 0.01),
+          lng: baseLng + (device.dLng || 0.01)
+        };
+      }
+
+      function getDeviceLocationLabel(device) {
+        if (device.location) return device.location;
+        const city = (state.user?.cityLabel || CITIES.Hyderabad.label).split(",")[0];
+        return `${device.areaHint || "Nearby"}, ${city}`;
+      }
+
+      // =======================================================================
+      // 4. LOCALSTORAGE PERSISTENCE
+      // =======================================================================
+      function loadStateFromStorage() {
+        try {
+          const savedUser = localStorage.getItem(STORAGE_KEYS.USER);
+          if (savedUser) state.user = JSON.parse(savedUser);
+
+          const savedDevices = localStorage.getItem(STORAGE_KEYS.DEVICES);
+          if (savedDevices) {
+            state.devices = JSON.parse(savedDevices);
+          } else {
+            state.devices = JSON.parse(JSON.stringify(SEED_DEVICES));
+            localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(state.devices));
+          }
+
+          const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
+          if (savedOrders) state.orders = JSON.parse(savedOrders);
+        } catch (err) {
+          console.warn("Storage load fallback:", err);
+          state.devices = JSON.parse(JSON.stringify(SEED_DEVICES));
+        }
+      }
+
+      function persistUser() {
+        try {
+          if (state.user) {
+            localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(state.user));
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.USER);
+          }
+        } catch (e) {}
+      }
+
+      function persistDevices() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(state.devices));
+        } catch (e) {}
+      }
+
+      function persistOrders() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(state.orders));
+        } catch (e) {}
+      }
+
+      // =======================================================================
+      // 5. TOAST NOTIFICATIONS & MODAL HELPERS
+      // =======================================================================
+      function showToast(message, type = "info") {
+        const container = document.getElementById("toastContainer");
+        const toast = document.createElement("div");
+        const styles = {
+          success: "bg-emerald-600 text-white border-emerald-500",
+          error: "bg-rose-600 text-white border-rose-500",
+          info: "bg-slate-900 text-white border-slate-700"
+        };
+        const icons = {
+          success: "fa-circle-check",
+          error: "fa-circle-exclamation",
+          info: "fa-circle-info"
+        };
+        toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold animate-toast ${styles[type] || styles.info}`;
+        toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          toast.style.transform = "translateX(16px)";
+          toast.style.transition = "all 0.25s ease";
+          setTimeout(() => toast.remove(), 250);
+        }, 3400);
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.remove("hidden");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add("hidden");
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmMessage").textContent = message;
+        state.pendingConfirmCallback = onConfirm;
+        openModal("confirmModal");
+      }
+
+      // =======================================================================
+      // 6. GEOLOCATION SERVICE
+      // =======================================================================
+      function findNearestPresetCity(lat, lng) {
+        let best = CITIES.Hyderabad.label;
+        let minD = Infinity;
+        Object.values(CITIES).forEach((c) => {
+          const d = calculateDistanceKm(lat, lng, c.lat, c.lng);
+          if (d < minD) {
+            minD = d;
+            best = c.label;
+          }
+        });
+        return `${best.split(",")[0]} Area (${lat.toFixed(3)}°, ${lng.toFixed(3)}°)`;
+      }
+
+      function detectLiveGPS(onSuccess, onError) {
+        if (!navigator.geolocation) {
+          onError("Geolocation is not supported by your browser. Please pick a city.");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const cityLabel = findNearestPresetCity(lat, lng);
+            onSuccess({ cityLabel, lat, lng });
+          },
+          () => {
+            onError("GPS permission denied or unavailable. Select a city from the dropdown.");
+          },
+          { enableHighAccuracy: false, timeout: 7000 }
+        );
+      }
+
+      // Compress uploaded image for reliable localStorage persistence
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
+              const maxW = 560;
+              const scale = img.width > maxW ? maxW / img.width : 1;
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL("image/jpeg", 0.72));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // =======================================================================
+      // 7. FILTERED DEVICES PIPELINE
+      // =======================================================================
+      function getFilteredDevices() {
+        const userLat = state.user?.lat ?? CITIES.Hyderabad.lat;
+        const userLng = state.user?.lng ?? CITIES.Hyderabad.lng;
+        const q = state.filters.search.trim().toLowerCase();
+        const maxRad = state.filters.radiusKm === "all" ? Infinity : Number(state.filters.radiusKm);
+
+        let list = state.devices
+          .map((d) => {
+            const coords = getDeviceCoords(d);
+            const distanceKm = calculateDistanceKm(userLat, userLng, coords.lat, coords.lng);
+            return { ...d, _coords: coords, _distanceKm: distanceKm, _locLabel: getDeviceLocationLabel(d) };
+          })
+          .filter((d) => {
+            if (state.filters.category !== "All" && d.category !== state.filters.category) return false;
+            if (state.filters.availableOnly && d.status !== "Available") return false;
+            if (d._distanceKm > maxRad) return false;
+            if (q) {
+              const hay = `${d.name} ${d.category} ${d.description} ${d._locLabel} ${d.ownerName}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+        if (state.filters.sort === "nearest") {
+          list.sort((a, b) => a._distanceKm - b._distanceKm);
+        } else if (state.filters.sort === "rentLow") {
+          list.sort((a, b) => a.rentPrice - b.rentPrice);
+        } else if (state.filters.sort === "buyLow") {
+          list.sort((a, b) => a.buyPrice - b.buyPrice);
+        } else if (state.filters.sort === "ratingHigh") {
+          list.sort((a, b) => getDeviceRating(b).avg - getDeviceRating(a).avg);
+        }
+
+        return list;
+      }
+
+      // =======================================================================
+      // 8. INTERACTIVE LEAFLET MAP RENDERER
+      // =======================================================================
+      function initOrUpdateMap(filteredDevices) {
+        const userLat = state.user?.lat ?? CITIES.Hyderabad.lat;
+        const userLng = state.user?.lng ?? CITIES.Hyderabad.lng;
+
+        if (!state.map) {
+          state.map = L.map("nearbyMap", { zoomControl: true }).setView([userLat, userLng], 12);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors",
+            maxZoom: 18
+          }).addTo(state.map);
+
+          state.mapUserLayer = L.layerGroup().addTo(state.map);
+          state.mapMarkersLayer = L.layerGroup().addTo(state.map);
+
+          // Bind interactive Buy/Rent buttons inside Leaflet popups when opened
+          state.map.on("popupopen", (e) => {
+            const node = e.popup.getElement();
+            if (!node) return;
+            node.querySelectorAll("button[data-map-action]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const { mapAction, id } = btn.dataset;
+                if (mapAction === "rent") openRentModal(id);
+                if (mapAction === "buy") openBuyModal(id);
+                if (mapAction === "details") openDetailsModal(id);
+              });
+            });
+          });
+        }
+
+        state.mapUserLayer.clearLayers();
+        state.mapMarkersLayer.clearLayers();
+
+        // Pulsing "You are here" marker
+        const userIcon = L.divIcon({
+          className: "",
+          html: `<div class="user-location-marker"><span class="pulse"></span><span class="dot"></span></div>`,
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+        L.marker([userLat, userLng], { icon: userIcon, zIndexOffset: 1000 })
+          .bindTooltip("You are here", { direction: "top", offset: [0, -10] })
+          .addTo(state.mapUserLayer);
+
+        // Visual distance radius circle
+        if (state.filters.radiusKm !== "all") {
+          const radMeters = Number(state.filters.radiusKm) * 1000;
+          L.circle([userLat, userLng], {
+            radius: radMeters,
+            color: "#4f46e5",
+            weight: 2,
+            dashArray: "6 6",
+            fillColor: "#6366f1",
+            fillOpacity: 0.08
+          }).addTo(state.mapUserLayer);
+        }
+
+        // Plot each matching device with a custom price pin
+        const bounds = [[userLat, userLng]];
+        filteredDevices.forEach((d) => {
+          const isAvail = d.status === "Available";
+          const pinIcon = L.divIcon({
+            className: "",
+            html: `<div class="price-pin ${isAvail ? "available" : "rented"}"><span>${formatINR(d.rentPrice)}/d</span></div>`,
+            iconSize: [74, 28],
+            iconAnchor: [37, 14]
+          });
+
+          const popupHtml = `
+            <div class="font-sans bg-white">
+              <div class="relative h-32 bg-slate-100">
+                <img src="${escapeHtml(d.image)}" onerror="this.onerror=null;this.src='${getFallbackImage(d.name)}';" class="w-full h-full object-cover" />
+                <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
+                  isAvail ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"
+                }">${escapeHtml(d.status)}</span>
+                <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 text-white text-[10px] font-bold">
+                  <i class="fa-solid fa-route text-emerald-400 mr-1"></i>${d._distanceKm} km away
+                </span>
+              </div>
+              <div class="p-3 space-y-2">
+                <h4 class="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">${escapeHtml(d.name)}</h4>
+                <div class="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg p-2 border border-slate-200">
+                  <div>
+                    <span class="text-slate-400 block text-[9px] font-bold uppercase">Buy</span>
+                    <strong class="text-slate-900">${formatINR(d.buyPrice)}</strong>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-indigo-500 block text-[9px] font-bold uppercase">Rent</span>
+                    <strong class="text-indigo-600">${formatINR(d.rentPrice)}/day</strong>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-600 flex items-center justify-between">
+                  <span><i class="fa-solid fa-phone text-indigo-500 mr-1"></i>+91 ${escapeHtml(d.ownerPhone)}</span>
+                  <span class="text-amber-500 font-bold">★ ${getDeviceRating(d).avg || "New"}</span>
+                </p>
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                  <button type="button" data-map-action="rent" data-id="${d.id}" ${!isAvail ? "disabled" : ""} class="py-1.5 px-2 rounded-lg text-[11px] font-bold ${
+                    isAvail ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  }">Rent Now</button>
+                  <button type="button" data-map-action="buy" data-id="${d.id}" ${!isAvail ? "disabled" : ""} class="py-1.5 px-2 rounded-lg text-[11px] font-bold ${
+                    isAvail ? "bg-slate-900 hover:bg-slate-800 text-white" : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  }">Buy Now</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          L.marker([d._coords.lat, d._coords.lng], { icon: pinIcon })
+            .bindPopup(popupHtml, { maxWidth: 276 })
+            .addTo(state.mapMarkersLayer);
+
+          bounds.push([d._coords.lat, d._coords.lng]);
+        });
+
+        document.getElementById("mapNearbyCount").textContent = `${filteredDevices.length} nearby device${filteredDevices.length === 1 ? "" : "s"} shown`;
+
+        setTimeout(() => {
+          state.map.invalidateSize();
+          if (bounds.length > 1) {
+            state.map.fitBounds(bounds, { padding: [45, 45], maxZoom: 13 });
+          } else {
+            state.map.setView([userLat, userLng], 12);
+          }
+        }, 60);
+      }
+
+      // =======================================================================
+      // 9. UI RENDERERS
+      // =======================================================================
+      function renderAll() {
+        renderHeader();
+        renderCategoryPills();
+        renderMarketplace();
+        renderGlobalReviewsHub();
+        renderDashboard();
+      }
+
+      function renderHeader() {
+        const locEl = document.getElementById("headerLocationText");
+        locEl.textContent = state.user?.cityLabel || "Set Location";
+      }
+
+      function renderCategoryPills() {
+        const container = document.getElementById("categoryPills");
+        const icons = {
+          All: "fa-layer-group",
+          Laptops: "fa-laptop",
+          Cameras: "fa-camera",
+          Drones: "fa-helicopter",
+          Gaming: "fa-gamepad",
+          Audio: "fa-headphones",
+          "Robotics/DIY": "fa-robot"
+        };
+
+        container.innerHTML = CATEGORIES.map((cat) => {
+          const active = state.filters.category === cat;
+          return `
+            <button
+              type="button"
+              data-cat="${cat}"
+              class="cat-pill px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+                active ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }"
+            >
+              <i class="fa-solid ${icons[cat] || "fa-tag"}"></i>
+              <span>${cat}</span>
+            </button>
+          `;
+        }).join("");
+
+        container.querySelectorAll(".cat-pill").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.filters.category = btn.dataset.cat;
+            renderCategoryPills();
+            renderMarketplace();
+          });
+        });
+      }
+
+      function renderMarketplace() {
+        // Hero stats
+        const total = state.devices.length;
+        const available = state.devices.filter((d) => d.status === "Available").length;
+        const rated = state.devices.map(getDeviceRating).filter((r) => r.count > 0);
+        const avg = rated.length ? (rated.reduce((s, r) => s + r.avg, 0) / rated.length).toFixed(1) : "5.0";
+
+        document.getElementById("statTotalDevices").textContent = total;
+        document.getElementById("statAvailableDevices").textContent = available;
+        document.getElementById("statAvgRating").textContent = `${avg}★`;
+
+        const list = getFilteredDevices();
+        const gridEl = document.getElementById("devicesGrid");
+        const mapEl = document.getElementById("mapViewContainer");
+        const emptyEl = document.getElementById("emptyMarketplaceState");
+
+        if (state.marketplaceMode === "map") {
+          gridEl.classList.add("hidden");
+          emptyEl.classList.add("hidden");
+          mapEl.classList.remove("hidden");
+          initOrUpdateMap(list);
+          return;
+        }
+
+        mapEl.classList.add("hidden");
+        if (list.length === 0) {
+          gridEl.innerHTML = "";
+          gridEl.classList.add("hidden");
+          emptyEl.classList.remove("hidden");
+          return;
+        }
+
+        emptyEl.classList.add("hidden");
+        gridEl.classList.remove("hidden");
+
+        gridEl.innerHTML = list.map((d) => {
+          const rating = getDeviceRating(d);
+          const isAvailable = d.status === "Available";
+          const deposit = calculateSecurityDeposit(d.buyPrice, d.category, false);
+          const badgeStyle = isAvailable
+            ? "bg-emerald-500/95 text-white"
+            : d.status === "Rented Out"
+            ? "bg-amber-500/95 text-white"
+            : "bg-rose-500/95 text-white";
+
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 overflow-hidden flex flex-col">
+              <!-- Image -->
+              <div class="relative h-48 bg-slate-100 overflow-hidden group">
+                <img
+                  src="${escapeHtml(d.image)}"
+                  alt="${escapeHtml(d.name)}"
+                  onerror="this.onerror=null;this.src='${getFallbackImage(d.name)}';"
+                  class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                />
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-wider">
+                  ${escapeHtml(d.category)}
+                </span>
+                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shadow-sm ${badgeStyle}">
+                  ${escapeHtml(d.status)}
+                </span>
+                <span class="absolute bottom-2.5 left-2.5 px-2 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm text-white text-[10px] font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-location-arrow text-emerald-400"></i> ${d._distanceKm} km away
+                </span>
+                <div class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded-lg bg-white/95 text-slate-900 text-xs font-extrabold shadow flex items-center gap-1">
+                  <i class="fa-solid fa-star text-amber-400 text-[11px]"></i>
+                  <span>${rating.count > 0 ? rating.avg : "New"}</span>
+                  <span class="text-[10px] text-slate-500 font-semibold">(${rating.count})</span>
+                </div>
+              </div>
+
+              <!-- Body -->
+              <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+                <div class="space-y-1.5">
+                  <h3 class="text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug" title="${escapeHtml(d.name)}">
+                    ${escapeHtml(d.name)}
+                  </h3>
+                  <p class="text-xs text-slate-500 flex items-center justify-between gap-2">
+                    <span class="truncate"><i class="fa-solid fa-location-dot text-indigo-500 mr-1"></i>${escapeHtml(d._locLabel)}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600 shrink-0">${escapeHtml(d.condition || "Excellent")}</span>
+                  </p>
+                  <p class="text-[11px] text-slate-500 flex items-center justify-between gap-1">
+                    <span class="truncate"><i class="fa-solid fa-user-check text-emerald-600 mr-1"></i>${escapeHtml(d.ownerName)}</span>
+                    <span class="font-bold text-slate-700 shrink-0">+91 ${escapeHtml(d.ownerPhone)}</span>
+                  </p>
+                </div>
+
+                <!-- Buy vs Rent + Refundable Deposit Tag -->
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden">
+                  <div class="grid grid-cols-2 p-2.5">
+                    <div>
+                      <p class="text-[10px] font-bold uppercase text-slate-400">Original / Buy</p>
+                      <p class="text-sm font-extrabold text-slate-900">${formatINR(d.buyPrice)}</p>
+                    </div>
+                    <div class="border-l border-slate-200 pl-2.5">
+                      <p class="text-[10px] font-bold uppercase text-indigo-500">Daily Rent</p>
+                      <p class="text-sm font-extrabold text-indigo-600">${formatINR(d.rentPrice)}<span class="text-[10px] font-semibold text-slate-500">/day</span></p>
+                    </div>
+                  </div>
+                  <div class="px-2.5 py-1.5 bg-emerald-50/80 border-t border-emerald-100 flex items-center justify-between text-[10px] font-bold text-emerald-800">
+                    <span><i class="fa-solid fa-shield-halved mr-1 text-emerald-600"></i>Refundable Deposit</span>
+                    <span>${formatINR(deposit)}</span>
+                  </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="space-y-2 pt-0.5">
+                  <div class="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-action="buy"
+                      data-id="${d.id}"
+                      ${!isAvailable ? "disabled" : ""}
+                      class="py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        isAvailable ? "bg-slate-900 hover:bg-slate-800 text-white" : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                      }"
+                    >
+                      <i class="fa-solid fa-bag-shopping"></i> Buy Now
+                    </button>
+                    <button
+                      type="button"
+                      data-action="rent"
+                      data-id="${d.id}"
+                      ${!isAvailable ? "disabled" : ""}
+                      class="py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        isAvailable ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20" : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                      }"
+                    >
+                      <i class="fa-solid fa-clock"></i> Rent Now
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    data-action="details"
+                    data-id="${d.id}"
+                    class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    <i class="fa-solid fa-star-half-stroke text-amber-500"></i> Details &amp; Trust Reviews (${rating.count})
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      function renderGlobalReviewsHub() {
+        const allReviews = [];
+        state.devices.forEach((d) => {
+          (d.reviews || []).forEach((r) => {
+            allReviews.push({ ...r, deviceId: d.id, deviceName: d.name, deviceImage: d.image });
+          });
+        });
+        allReviews.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+        const total = allReviews.length;
+        const avg = total ? (allReviews.reduce((s, r) => s + Number(r.rating || 0), 0) / total).toFixed(1) : "5.0";
+        document.getElementById("hubTotalReviews").textContent = total;
+        document.getElementById("hubAvgRating").textContent = `${avg}★`;
+
+        const filtered = state.hubReviewFilter === "ALL"
+          ? allReviews
+          : allReviews.filter((r) => r.role === state.hubReviewFilter);
+
+        const grid = document.getElementById("globalReviewsGrid");
+        grid.innerHTML = filtered.map((r) => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase ${
+                  r.role === "Device Owner" ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"
+                }">
+                  <i class="fa-solid ${r.role === "Device Owner" ? "fa-user-tie" : "fa-circle-check"} mr-1"></i>${escapeHtml(r.role)}
+                </span>
+                <span class="text-amber-400 text-xs font-bold">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">"${escapeHtml(r.comment)}"</p>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(r.author)}</p>
+                <p class="text-[10px] text-slate-500 truncate">${escapeHtml(r.deviceName)} • ${escapeHtml(r.date)}</p>
+              </div>
+              <button type="button" data-open-device-reviews="${r.deviceId}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold shrink-0">
+                View Device
+              </button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function renderDashboard() {
+        if (state.user) {
+          document.getElementById("dashAvatar").textContent = (state.user.name || "U").charAt(0).toUpperCase();
+          document.getElementById("dashUserName").textContent = state.user.name;
+          document.getElementById("dashUserEmail").textContent = state.user.email;
+          document.getElementById("dashUserLocation").textContent = state.user.cityLabel;
+
+          document.getElementById("settingsName").textContent = state.user.name;
+          document.getElementById("settingsEmail").textContent = state.user.email;
+          document.getElementById("settingsLocation").textContent = `${state.user.cityLabel} (${state.user.lat.toFixed(4)}, ${state.user.lng.toFixed(4)})`;
+        }
+
+        const myEmail = state.user?.email?.toLowerCase();
+        const myListings = state.devices.filter((d) => myEmail && d.ownerEmail?.toLowerCase() === myEmail);
+        const heldDeposits = state.orders
+          .filter((o) => o.type === "RENT" && o.depositStatus === "Held - Refundable")
+          .reduce((sum, o) => sum + Number(o.securityDeposit || 0), 0);
+
+        document.getElementById("dashStatListings").textContent = myListings.length;
+        document.getElementById("dashStatOrders").textContent = state.orders.length;
+        document.getElementById("dashStatDeposits").textContent = formatINR(heldDeposits);
+        document.getElementById("countMyListings").textContent = myListings.length;
+        document.getElementById("countMyOrders").textContent = state.orders.length;
+
+        // My Listed Devices
+        const listingsEl = document.getElementById("myListingsContainer");
+        if (myListings.length === 0) {
+          listingsEl.innerHTML = `
+            <div class="md:col-span-2 bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+              <i class="fa-solid fa-upload text-3xl text-slate-300"></i>
+              <h4 class="text-base font-bold text-slate-800">No devices listed yet</h4>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">List your electronics to earn daily rental income. Newly uploaded devices appear live on the Interactive Map!</p>
+              <button type="button" id="emptyDashListBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ List Your First Device</button>
+            </div>
+          `;
+          document.getElementById("emptyDashListBtn")?.addEventListener("click", openListDeviceModal);
+        } else {
+          listingsEl.innerHTML = myListings.map((d) => `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row gap-4">
+              <img src="${escapeHtml(d.image)}" onerror="this.onerror=null;this.src='${getFallbackImage(d.name)}';" class="w-full sm:w-32 h-32 rounded-xl object-cover shrink-0 bg-slate-100" />
+              <div class="flex-1 space-y-2.5 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(d.name)}</h4>
+                    <p class="text-xs text-slate-500">${escapeHtml(d.category)} • Buy: <strong>${formatINR(d.buyPrice)}</strong></p>
+                    <p class="text-[11px] text-slate-500 mt-0.5"><i class="fa-solid fa-phone text-indigo-500 mr-1"></i>+91 ${escapeHtml(d.ownerPhone)}</p>
+                  </div>
+                  <button type="button" data-delete-listing="${d.id}" title="Delete Listing" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Availability</label>
+                    <select data-status-select="${d.id}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50">
+                      <option value="Available" ${d.status === "Available" ? "selected" : ""}>Available</option>
+                      <option value="Rented Out" ${d.status === "Rented Out" ? "selected" : ""}>Rented Out</option>
+                      <option value="Unavailable" ${d.status === "Unavailable" ? "selected" : ""}>Unavailable</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Daily Rent (₹/day)</label>
+                    <div class="flex items-center gap-1">
+                      <input type="number" min="50" value="${d.rentPrice}" data-rate-input="${d.id}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                      <button type="button" data-save-rate="${d.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Save</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join("");
+        }
+
+        // My Rentals & Purchases
+        const ordersEl = document.getElementById("myOrdersContainer");
+        if (state.orders.length === 0) {
+          ordersEl.innerHTML = `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+              <i class="fa-solid fa-receipt text-3xl text-slate-300"></i>
+              <h4 class="text-base font-bold text-slate-800">No rentals or purchases yet</h4>
+              <p class="text-xs text-slate-500">Your transaction history, refundable deposit status, and owner contact details will appear here.</p>
+            </div>
+          `;
+        } else {
+          ordersEl.innerHTML = state.orders.map((o) => `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <img src="${escapeHtml(o.deviceImage)}" onerror="this.onerror=null;this.src='${getFallbackImage(o.deviceName)}';" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0" />
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
+                      o.type === "RENT" ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"
+                    }">${o.type === "RENT" ? `Rental (${o.days} day${o.days > 1 ? "s" : ""})` : "Purchased"}</span>
+                    ${o.type === "RENT" ? `
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                        o.depositStatus === "Returned" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"
+                      }">Deposit: ${escapeHtml(o.depositStatus)}</span>
+                    ` : ""}
+                    <span class="text-[11px] text-slate-400 font-medium">${escapeHtml(o.date)}</span>
+                  </div>
+                  <h4 class="text-sm font-extrabold text-slate-900">${escapeHtml(o.deviceName)}</h4>
+                  <p class="text-xs text-slate-600">
+                    Owner: <strong>${escapeHtml(o.ownerName)}</strong> • Mobile: <strong class="text-indigo-700">+91 ${escapeHtml(o.ownerPhone)}</strong>
+                  </p>
+                  ${o.type === "RENT" ? `
+                    <p class="text-[11px] text-slate-500">
+                      Rent: <strong>${formatINR(o.rentSubtotal)}</strong> • Refundable Deposit: <strong class="text-emerald-700">${formatINR(o.securityDeposit)}</strong>
+                      ${o.waiverFee > 0 ? ` • Damage Protection: <strong>${formatINR(o.waiverFee)}</strong>` : ""}
+                    </p>
+                  ` : ""}
+                </div>
+              </div>
+
+              <div class="flex md:flex-col items-center md:items-end justify-between gap-2 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 shrink-0">
+                <div class="text-left md:text-right">
+                  <p class="text-[10px] text-slate-400 font-bold uppercase">Paid Today</p>
+                  <p class="text-base font-extrabold text-slate-900">${formatINR(o.totalCost)}</p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  ${o.type === "RENT" && o.depositStatus !== "Returned" ? `
+                    <button type="button" data-mark-returned="${o.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold">
+                      Mark Returned &amp; Refund
+                    </button>
+                  ` : ""}
+                  <a href="tel:+91${escapeHtml(o.ownerPhone)}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold"><i class="fa-solid fa-phone mr-1"></i>Call</a>
+                  <a href="https://wa.me/91${escapeHtml(o.ownerPhone)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"><i class="fa-brands fa-whatsapp"></i></a>
+                </div>
+              </div>
+            </div>
+          `).join("");
+        }
+      }
+
+      // =======================================================================
+      // 10. BUY, RENT (WITH DEPOSIT CALCULATOR), DETAILS & REVIEWS MODALS
+      // =======================================================================
+      function openBuyModal(deviceId) {
+        const d = state.devices.find((x) => x.id === deviceId);
+        if (!d) return;
+
+        document.getElementById("buyModalContent").innerHTML = `
+          <div class="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <img src="${escapeHtml(d.image)}" onerror="this.onerror=null;this.src='${getFallbackImage(d.name)}';" class="w-20 h-16 rounded-xl object-cover shrink-0" />
+            <div class="min-w-0">
+              <h4 class="text-sm font-extrabold text-slate-900 line-clamp-2">${escapeHtml(d.name)}</h4>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(getDeviceLocationLabel(d))}</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-extrabold text-indigo-800 uppercase">Direct Owner Contact</p>
+              <p class="text-sm font-bold text-slate-900">${escapeHtml(d.ownerName)}</p>
+              <p class="text-xs font-extrabold text-indigo-700">+91 ${escapeHtml(d.ownerPhone)}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <a href="tel:+91${escapeHtml(d.ownerPhone)}" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"><i class="fa-solid fa-phone mr-1"></i>Call</a>
+              <a href="https://wa.me/91${escapeHtml(d.ownerPhone)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i></a>
+            </div>
+          </div>
+
+          <div class="space-y-2 text-sm border-t border-slate-200 pt-3">
+            <div class="flex justify-between text-slate-600">
+              <span>Original / Buy Price</span>
+              <span class="font-bold text-slate-900">${formatINR(d.buyPrice)}</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Security Deposit</span>
+              <span class="font-bold text-emerald-600">₹0 (Outright Purchase)</span>
+            </div>
+            <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
+              <span>Total Payable</span>
+              <span class="text-indigo-600">${formatINR(d.buyPrice)}</span>
+            </div>
+          </div>
+
+          <button id="confirmBuyBtn" type="button" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold shadow-lg transition">
+            Confirm Purchase (${formatINR(d.buyPrice)})
+          </button>
+        `;
+
+        document.getElementById("confirmBuyBtn").addEventListener("click", () => {
+          state.orders.unshift({
+            id: "ord_" + Date.now(),
+            type: "BUY",
+            deviceId: d.id,
+            deviceName: d.name,
+            deviceImage: d.image,
+            ownerName: d.ownerName,
+            ownerPhone: d.ownerPhone,
+            days: 0,
+            rentSubtotal: 0,
+            securityDeposit: 0,
+            waiverFee: 0,
+            depositStatus: "N/A",
+            totalCost: d.buyPrice,
+            date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+          });
+          persistOrders();
+          renderDashboard();
+          closeModal("buyModal");
+          showToast(`Purchase confirmed for ${d.name}! Call owner at +91 ${d.ownerPhone}.`, "success");
+        });
+
+        openModal("buyModal");
+      }
+
+      function openRentModal(deviceId) {
+        const d = state.devices.find((x) => x.id === deviceId);
+        if (!d) return;
+
+        let days = 3;
+        let damageProtection = false;
+        const content = document.getElementById("rentModalContent");
+
+        function renderRentInner() {
+          const rentSubtotal = days * d.rentPrice;
+          const baseDeposit = calculateSecurityDeposit(d.buyPrice, d.category, false);
+          const securityDeposit = calculateSecurityDeposit(d.buyPrice, d.category, damageProtection);
+          const waiverFee = damageProtection ? days * 99 : 0;
+          const totalToday = rentSubtotal + securityDeposit + waiverFee;
+
+          content.innerHTML = `
+            <!-- Device Header -->
+            <div class="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <img src="${escapeHtml(d.image)}" onerror="this.onerror=null;this.src='${getFallbackImage(d.name)}';" class="w-20 h-16 rounded-xl object-cover shrink-0" />
+              <div class="min-w-0">
+                <h4 class="text-sm font-extrabold text-slate-900 line-clamp-2">${escapeHtml(d.name)}</h4>
+                <p class="text-xs font-bold text-indigo-600 mt-0.5">${formatINR(d.rentPrice)}/day • Buy Value: ${formatINR(d.buyPrice)}</p>
+              </div>
+            </div>
+
+            <!-- Duration Slider & Stepper -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase text-slate-600">Rental Duration</span>
+                <div class="flex items-center gap-2">
+                  <button id="decDaysBtn" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-extrabold text-slate-800">−</button>
+                  <span class="w-16 text-center text-sm font-extrabold text-indigo-700">${days} Day${days > 1 ? "s" : ""}</span>
+                  <button id="incDaysBtn" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-extrabold text-slate-800">+</button>
+                </div>
+              </div>
+              <input id="rentDaysRange" type="range" min="1" max="30" value="${days}" class="w-full accent-indigo-600 cursor-pointer" />
+            </div>
+
+            <!-- Zero-Stress Damage Protection Toggle -->
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
+              damageProtection ? "bg-indigo-50 border-indigo-400" : "bg-white border-slate-200 hover:bg-slate-50"
+            }">
+              <div class="space-y-0.5">
+                <p class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <i class="fa-solid fa-shield-heart text-indigo-600"></i> Zero-Stress Damage Protection (+₹99/day)
+                </p>
+                <p class="text-[11px] text-slate-600">
+                  Cuts Refundable Security Deposit by 40% (${formatINR(baseDeposit)} → <strong class="text-emerald-700">${formatINR(calculateSecurityDeposit(d.buyPrice, d.category, true))}</strong>)
+                </p>
+              </div>
+              <input id="rentDamageToggle" type="checkbox" ${damageProtection ? "checked" : ""} class="w-5 h-5 accent-indigo-600 cursor-pointer shrink-0" />
+            </label>
+
+            <!-- Itemized Security Deposit & Payment Breakdown -->
+            <div class="p-4 rounded-2xl bg-slate-900 text-white space-y-2 text-xs">
+              <div class="flex justify-between text-slate-300">
+                <span>Daily Rent (${formatINR(d.rentPrice)} × ${days} day${days > 1 ? "s" : ""})</span>
+                <span class="font-bold text-white">${formatINR(rentSubtotal)}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>Refundable Security Deposit <span class="text-emerald-400">(100% refundable)</span></span>
+                <span class="font-bold text-emerald-400">${formatINR(securityDeposit)}</span>
+              </div>
+              ${damageProtection ? `
+                <div class="flex justify-between text-indigo-300">
+                  <span>Zero-Stress Damage Waiver (₹99 × ${days}d)</span>
+                  <span class="font-bold">${formatINR(waiverFee)}</span>
+                </div>
+              ` : ""}
+              <div class="flex justify-between text-sm font-extrabold pt-2 border-t border-slate-700">
+                <span>Total Payable Today</span>
+                <span class="text-amber-400">${formatINR(totalToday)}</span>
+              </div>
+              <div class="flex justify-between text-xs font-bold text-emerald-400 bg-emerald-500/10 rounded-lg px-2.5 py-1.5">
+                <span><i class="fa-solid fa-rotate-left mr-1"></i>Refunded Upon Safe Return</span>
+                <span>${formatINR(securityDeposit)}</span>
+              </div>
+            </div>
+
+            <!-- Owner Direct Contact -->
+            <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase text-emerald-700">Owner Compulsory Contact</p>
+                <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(d.ownerName)} • +91 ${escapeHtml(d.ownerPhone)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a href="tel:+91${escapeHtml(d.ownerPhone)}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold"><i class="fa-solid fa-phone mr-1"></i>Call</a>
+                <a href="https://wa.me/91${escapeHtml(d.ownerPhone)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp"></i></a>
+              </div>
+            </div>
+
+            <button id="confirmRentBtn" type="button" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-lg shadow-indigo-600/25 transition">
+              Confirm Rental Booking (${formatINR(totalToday)})
+            </button>
+          `;
+
+          document.getElementById("decDaysBtn").addEventListener("click", () => { if (days > 1) { days--; renderRentInner(); } });
+          document.getElementById("incDaysBtn").addEventListener("click", () => { if (days < 30) { days++; renderRentInner(); } });
+          document.getElementById("rentDaysRange").addEventListener("input", (e) => { days = Number(e.target.value); renderRentInner(); });
+          document.getElementById("rentDamageToggle").addEventListener("change", (e) => { damageProtection = e.target.checked; renderRentInner(); });
+
+          document.getElementById("confirmRentBtn").addEventListener("click", () => {
+            state.orders.unshift({
+              id: "ord_" + Date.now(),
+              type: "RENT",
+              deviceId: d.id,
+              deviceName: d.name,
+              deviceImage: d.image,
+              ownerName: d.ownerName,
+              ownerPhone: d.ownerPhone,
+              days,
+              rentSubtotal,
+              securityDeposit,
+              waiverFee,
+              depositStatus: "Held - Refundable",
+              totalCost: totalToday,
+              date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+            });
+            persistOrders();
+            renderDashboard();
+            closeModal("rentModal");
+            showToast(`Booked ${d.name} for ${days} day(s)! Deposit ${formatINR(securityDeposit)} is 100% refundable.`, "success");
+          });
+        }
+
+        renderRentInner();
+        openModal("rentModal");
+      }
+
+      function openDetailsModal(deviceId) {
+        const d = state.devices.find((x) => x.id === deviceId);
+        if (!d) return;
+
+        document.getElementById("detailsModalTitle").textContent = d.name;
+        let selectedRating = 5;
+        let selectedRole = "Verified Renter";
+
+        function renderDetailsInner() {
+          const rating = getDeviceRating(d);
+          const reviews = Array.isArray(d.reviews) ? d.reviews : [];
+          const deposit = calculateSecurityDeposit(d.buyPrice, d.category, false);
+          const content = document.getElementById("detailsModalContent");
+
+          content.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <img src="${escapeHtml(d.image)}" onerror="this.onerror=null;this.src='${getFallbackImage(d.name)}';" class="w-full h-52 rounded-2xl object-cover bg-slate-100 border border-slate-200" />
+              <div class="space-y-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold uppercase">${escapeHtml(d.category)}</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold">${escapeHtml(d.condition || "Excellent")}</span>
+                  <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase ${
+                    d.status === "Available" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                  }">${escapeHtml(d.status)}</span>
+                </div>
+
+                <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(d.description)}</p>
+
+                <div class="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                  <div>
+                    <p class="text-[9px] font-bold uppercase text-slate-400">Buy Price</p>
+                    <p class="text-xs font-extrabold text-slate-900">${formatINR(d.buyPrice)}</p>
+                  </div>
+                  <div class="border-x border-slate-200">
+                    <p class="text-[9px] font-bold uppercase text-indigo-500">Daily Rent</p>
+                    <p class="text-xs font-extrabold text-indigo-600">${formatINR(d.rentPrice)}/d</p>
+                  </div>
+                  <div>
+                    <p class="text-[9px] font-bold uppercase text-emerald-600">Deposit</p>
+                    <p class="text-xs font-extrabold text-emerald-700">${formatINR(deposit)}</p>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-bold text-indigo-950 truncate">${escapeHtml(d.ownerName)}</p>
+                    <p class="text-xs font-extrabold text-indigo-700">+91 ${escapeHtml(d.ownerPhone)}</p>
+                    <p class="text-[10px] text-slate-500 truncate">${escapeHtml(getDeviceLocationLabel(d))}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <a href="tel:+91${escapeHtml(d.ownerPhone)}" class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-phone"></i></a>
+                    <a href="https://wa.me/91${escapeHtml(d.ownerPhone)}" target="_blank" rel="noopener" class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs"><i class="fa-brands fa-whatsapp"></i></a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Reviews Section -->
+            <div class="border-t border-slate-200 pt-5 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h4 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-shield-heart text-indigo-600"></i> Renter &amp; Owner Trust Reviews
+                </h4>
+                <div class="px-3 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-slate-900">
+                  <i class="fa-solid fa-star text-amber-500 mr-1"></i>${rating.count ? rating.avg : "New"} (${rating.count})
+                </div>
+              </div>
+
+              <form id="addReviewForm" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-700">Role:</span>
+                    <button type="button" data-role="Verified Renter" class="role-btn px-3 py-1 rounded-lg text-xs font-bold ${
+                      selectedRole === "Verified Renter" ? "bg-indigo-600 text-white" : "bg-white border border-slate-300 text-slate-600"
+                    }">Verified Renter</button>
+                    <button type="button" data-role="Device Owner" class="role-btn px-3 py-1 rounded-lg text-xs font-bold ${
+                      selectedRole === "Device Owner" ? "bg-emerald-600 text-white" : "bg-white border border-slate-300 text-slate-600"
+                    }">Device Owner</button>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    ${[1, 2, 3, 4, 5].map((s) => `
+                      <button type="button" data-star="${s}" class="star-btn text-lg ${s <= selectedRating ? "text-amber-400" : "text-slate-300"}">
+                        <i class="fa-solid fa-star"></i>
+                      </button>
+                    `).join("")}
+                  </div>
+                </div>
+                <textarea id="reviewCommentInput" rows="2" required placeholder="Write your verified experience..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm outline-none focus:border-indigo-500"></textarea>
+                <div class="flex justify-end">
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Submit Review</button>
+                </div>
+              </form>
+
+              <div class="space-y-2.5">
+                ${reviews.length === 0
+                  ? `<p class="text-xs text-slate-500 text-center py-3">No reviews yet. Be the first to review!</p>`
+                  : reviews.map((r) => `
+                      <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-1">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold text-slate-900">${escapeHtml(r.author)}</span>
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              r.role === "Device Owner" ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"
+                            }">${escapeHtml(r.role)}</span>
+                          </div>
+                          <span class="text-amber-400 text-xs">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-slate-400 ml-1">${escapeHtml(r.date)}</span></span>
+                        </div>
+                        <p class="text-xs text-slate-600">${escapeHtml(r.comment)}</p>
+                      </div>
+                    `).join("")
+                }
+              </div>
+            </div>
+          `;
+
+          content.querySelectorAll(".role-btn").forEach((b) => b.addEventListener("click", () => { selectedRole = b.dataset.role; renderDetailsInner(); }));
+          content.querySelectorAll(".star-btn").forEach((b) => b.addEventListener("click", () => { selectedRating = Number(b.dataset.star); renderDetailsInner(); }));
+          document.getElementById("addReviewForm").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const comment = document.getElementById("reviewCommentInput").value.trim();
+            if (!comment) { showToast("Please write a review comment.", "error"); return; }
+            d.reviews = [
+              {
+                id: "rev_" + Date.now(),
+                author: state.user?.name || "Verified User",
+                role: selectedRole,
+                rating: selectedRating,
+                comment,
+                date: new Date().toISOString().slice(0, 10)
+              },
+              ...(d.reviews || [])
+            ];
+            persistDevices();
+            renderAll();
+            renderDetailsInner();
+            showToast("Trust review added!", "success");
+          });
+        }
+
+        renderDetailsInner();
+        openModal("detailsModal");
+      }
+
+      // =======================================================================
+      // 11. STANDALONE DEPOSIT CALCULATOR LOGIC
+      // =======================================================================
+      function updateStandaloneCalculator() {
+        const price = Number(document.getElementById("calcBuyPrice").value) || 0;
+        const cat = document.getElementById("calcCategory").value;
+        const cond = document.getElementById("calcCondition").value;
+        const days = Number(document.getElementById("calcDays").value) || 1;
+        const waiver = document.getElementById("calcDamageWaiver").checked;
+
+        const dailyRent = estimateDailyRent(price, cat, cond);
+        const deposit = calculateSecurityDeposit(price, cat, waiver);
+        const rentSubtotal = dailyRent * days;
+        const waiverCost = waiver ? days * 99 : 0;
+        const totalToday = rentSubtotal + deposit + waiverCost;
+
+        document.getElementById("calcDaysLabel").textContent = `${days} Day${days > 1 ? "s" : ""}`;
+        document.getElementById("calcOutDailyRent").textContent = `${formatINR(dailyRent)}/day`;
+        document.getElementById("calcOutDeposit").textContent = formatINR(deposit);
+        document.getElementById("calcOutDays").textContent = days;
+        document.getElementById("calcOutRentSubtotal").textContent = formatINR(rentSubtotal);
+        document.getElementById("calcOutWaiver").textContent = formatINR(waiverCost);
+        document.getElementById("calcOutTotalToday").textContent = formatINR(totalToday);
+        document.getElementById("calcOutRefund").textContent = formatINR(deposit);
+      }
+
+      ["calcBuyPrice", "calcCategory", "calcCondition", "calcDays", "calcDamageWaiver"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updateStandaloneCalculator);
+        document.getElementById(id).addEventListener("change", updateStandaloneCalculator);
+      });
+
+      // =======================================================================
+      // 12. LIST DEVICE MODAL & VALIDATION
+      // =======================================================================
+      function updateListingDepositPreview() {
+        const price = Number(document.getElementById("deviceBuyPriceInput").value) || 0;
+        const cat = document.getElementById("deviceCategoryInput").value;
+        const dep = calculateSecurityDeposit(price, cat, false);
+        document.getElementById("listingDepositPreview").textContent = formatINR(dep);
+      }
+
+      document.getElementById("deviceBuyPriceInput").addEventListener("input", updateListingDepositPreview);
+      document.getElementById("deviceCategoryInput").addEventListener("change", updateListingDepositPreview);
+
+      function openListDeviceModal() {
+        if (!state.user) {
+          openModal("onboardingModal");
+          showToast("Please sign in with Gmail first.", "info");
+          return;
+        }
+        state.pendingListingCoords = {
+          cityLabel: state.user.cityLabel,
+          lat: state.user.lat,
+          lng: state.user.lng
+        };
+        document.getElementById("deviceLocationInput").value = `${state.user.cityLabel} (${state.user.lat.toFixed(4)}, ${state.user.lng.toFixed(4)})`;
+        updateListingDepositPreview();
+        openModal("listDeviceModal");
+      }
+
+      document.getElementById("devicePhotoInput").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageFile(file);
+          state.pendingPhotoDataUrl = dataUrl;
+          document.getElementById("photoPreviewBox").innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover" />`;
+          document.getElementById("errDevicePhoto").classList.add("hidden");
+        } catch (err) {
+          showToast("Could not load image file.", "error");
+        }
+      });
+
+      document.getElementById("attachListingGpsBtn").addEventListener("click", () => {
+        detectLiveGPS(
+          (coords) => {
+            state.pendingListingCoords = coords;
+            document.getElementById("deviceLocationInput").value = `${coords.cityLabel} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`;
+            document.getElementById("errDeviceLocation").classList.add("hidden");
+            showToast("Live GPS attached to your device listing!", "success");
+          },
+          (err) => showToast(err, "info")
+        );
+      });
+
+      document.getElementById("listDeviceForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("deviceNameInput").value.trim();
+        const category = document.getElementById("deviceCategoryInput").value;
+        const condition = document.getElementById("deviceConditionInput").value;
+        const description = document.getElementById("deviceDescInput").value.trim();
+        const buyPrice = Number(document.getElementById("deviceBuyPriceInput").value);
+        const rentPrice = Number(document.getElementById("deviceRentPriceInput").value);
+        const phone = document.getElementById("devicePhoneInput").value.replace(/\D/g, "");
+
+        let valid = true;
+        const check = (errId, fail) => {
+          document.getElementById(errId).classList.toggle("hidden", !fail);
+          if (fail) valid = false;
+        };
+
+        check("errDevicePhoto", !state.pendingPhotoDataUrl);
+        check("errDeviceName", !name);
+        check("errDeviceDesc", !description);
+        check("errDeviceBuyPrice", !buyPrice || buyPrice <= 0);
+        check("errDeviceRentPrice", !rentPrice || rentPrice <= 0);
+        check("errDevicePhone", !/^\d{10}$/.test(phone));
+        check("errDeviceLocation", !state.pendingListingCoords);
+
+        if (!valid) {
+          showToast("Please complete all required fields including photo & 10-digit mobile number.", "error");
+          return;
+        }
+
+        // Slight jitter (200m) so user's uploaded pin doesn't sit directly underneath the pulsing blue dot
+        const jitterLat = (Math.random() - 0.5) * 0.004;
+        const jitterLng = (Math.random() - 0.5) * 0.004;
+
+        const newDevice = {
+          id: "dev_" + Date.now(),
+          name,
+          category,
+          condition,
+          description,
+          image: state.pendingPhotoDataUrl,
+          buyPrice,
+          rentPrice,
+          ownerName: state.user.name,
+          ownerEmail: state.user.email,
+          ownerPhone: phone,
+          location: state.pendingListingCoords.cityLabel,
+          lat: state.pendingListingCoords.lat + jitterLat,
+          lng: state.pendingListingCoords.lng + jitterLng,
+          status: "Available",
+          reviews: []
+        };
+
+        state.devices.unshift(newDevice);
+        persistDevices();
+
+        document.getElementById("listDeviceForm").reset();
+        state.pendingPhotoDataUrl = "";
+        document.getElementById("photoPreviewBox").innerHTML = `<i class="fa-solid fa-image text-2xl"></i>`;
+        closeModal("listDeviceModal");
+        renderAll();
+        showToast(`"${name}" published to Marketplace & Nearby Map!`, "success");
+      });
+
+      // =======================================================================
+      // 13. NAVIGATION, FILTERS & DASHBOARD EVENTS
+      // =======================================================================
+      function switchView(view) {
+        state.activeView = view;
+        document.getElementById("marketplaceView").classList.toggle("hidden", view !== "marketplace");
+        document.getElementById("reviewsHubView").classList.toggle("hidden", view !== "reviews");
+        document.getElementById("dashboardView").classList.toggle("hidden", view !== "dashboard");
+
+        const navStyle = (active) =>
+          active
+            ? "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-indigo-600 text-white shadow-sm"
+            : "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white";
+
+        document.getElementById("navMarketplaceBtn").className = navStyle(view === "marketplace");
+        document.getElementById("navReviewsBtn").className = navStyle(view === "reviews");
+        document.getElementById("navDashboardBtn").className = navStyle(view === "dashboard");
+
+        if (view === "marketplace" && state.marketplaceMode === "map") {
+          setTimeout(() => state.map?.invalidateSize(), 60);
+        }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function setMarketplaceMode(mode) {
+        state.marketplaceMode = mode;
+        const btnGrid = document.getElementById("btnGridView");
+        const btnMap = document.getElementById("btnMapView");
+        btnGrid.className = mode === "grid"
+          ? "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white shadow-sm flex items-center gap-1.5"
+          : "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5";
+        btnMap.className = mode === "map"
+          ? "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow-sm flex items-center gap-1.5"
+          : "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5";
+        renderMarketplace();
+      }
+
+      function switchDashTab(tab) {
+        state.activeDashTab = tab;
+        document.getElementById("dashTabListings").classList.toggle("hidden", tab !== "listings");
+        document.getElementById("dashTabOrders").classList.toggle("hidden", tab !== "orders");
+        document.getElementById("dashTabSettings").classList.toggle("hidden", tab !== "settings");
+        document.querySelectorAll(".dash-tab-btn").forEach((btn) => {
+          const active = btn.dataset.dashTab === tab;
+          btn.className = active
+            ? "dash-tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white transition whitespace-nowrap"
+            : "dash-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition whitespace-nowrap";
+        });
+      }
+
+      // Header & Nav bindings
+      document.getElementById("brandHomeBtn").addEventListener("click", () => switchView("marketplace"));
+      document.getElementById("navMarketplaceBtn").addEventListener("click", () => switchView("marketplace"));
+      document.getElementById("navReviewsBtn").addEventListener("click", () => switchView("reviews"));
+      document.getElementById("navDashboardBtn").addEventListener("click", () => switchView("dashboard"));
+      document.getElementById("openDepositCalcBtn").addEventListener("click", () => {
+        updateStandaloneCalculator();
+        openModal("depositCalcModal");
+      });
+      document.getElementById("openListDeviceBtn").addEventListener("click", openListDeviceModal);
+      document.getElementById("dashListNewBtn").addEventListener("click", openListDeviceModal);
+      document.getElementById("headerLocationBtn").addEventListener("click", () => {
+        switchView("dashboard");
+        switchDashTab("settings");
+      });
+      document.getElementById("dashChangeLocBtn").addEventListener("click", () => switchDashTab("settings"));
+
+      document.getElementById("headerLogoutBtn").addEventListener("click", () => {
+        state.user = null;
+        persistUser();
+        state.pendingOnboardCoords = null;
+        document.getElementById("onboardingForm").reset();
+        document.getElementById("onboardLocationStatus").classList.add("hidden");
+        switchView("marketplace");
+        openModal("onboardingModal");
+        showToast("Logged out. Sign in with Gmail to continue.", "info");
+      });
+
+      // Marketplace Grid/Map toggle & Recenter
+      document.getElementById("btnGridView").addEventListener("click", () => setMarketplaceMode("grid"));
+      document.getElementById("btnMapView").addEventListener("click", () => setMarketplaceMode("map"));
+      document.getElementById("recenterMapBtn").addEventListener("click", () => {
+        if (state.map && state.user) {
+          state.map.setView([state.user.lat, state.user.lng], 13, { animate: true });
+          showToast("Map recentered on your location.", "info");
+        }
+      });
+
+      // Filters
+      document.getElementById("searchInput").addEventListener("input", (e) => { state.filters.search = e.target.value; renderMarketplace(); });
+      document.getElementById("radiusSelect").addEventListener("change", (e) => { state.filters.radiusKm = e.target.value; renderMarketplace(); });
+      document.getElementById("sortSelect").addEventListener("change", (e) => { state.filters.sort = e.target.value; renderMarketplace(); });
+      document.getElementById("availableOnlyToggle").addEventListener("change", (e) => { state.filters.availableOnly = e.target.checked; renderMarketplace(); });
+      document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+        state.filters = { search: "", category: "All", availableOnly: false, radiusKm: "all", sort: "nearest" };
+        document.getElementById("searchInput").value = "";
+        document.getElementById("radiusSelect").value = "all";
+        document.getElementById("sortSelect").value = "nearest";
+        document.getElementById("availableOnlyToggle").checked = false;
+        renderCategoryPills();
+        renderMarketplace();
+      });
+
+      // Delegated Grid Card Clicks
+      document.getElementById("devicesGrid").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn || btn.disabled) return;
+        const { action, id } = btn.dataset;
+        if (action === "buy") openBuyModal(id);
+        if (action === "rent") openRentModal(id);
+        if (action === "details") openDetailsModal(id);
+      });
+
+      // Global Trust Reviews Hub filter & View Device clicks
+      document.querySelectorAll(".hub-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.hubReviewFilter = btn.dataset.reviewFilter;
+          document.querySelectorAll(".hub-filter-btn").forEach((b) => {
+            b.className = b.dataset.reviewFilter === state.hubReviewFilter
+              ? "hub-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white"
+              : "hub-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100";
+          });
+          renderGlobalReviewsHub();
+        });
+      });
+
+      document.getElementById("globalReviewsGrid").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-open-device-reviews]");
+        if (btn) openDetailsModal(btn.dataset.openDeviceReviews);
+      });
+
+      // Dashboard tabs & delegated actions
+      document.querySelectorAll(".dash-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchDashTab(btn.dataset.dashTab));
+      });
+
+      document.getElementById("myListingsContainer").addEventListener("change", (e) => {
+        const sel = e.target.closest("select[data-status-select]");
+        if (!sel) return;
+        const d = state.devices.find((x) => x.id === sel.dataset.statusSelect);
+        if (!d) return;
+        d.status = sel.value;
+        persistDevices();
+        renderAll();
+        showToast(`Status updated to "${d.status}".`, "success");
+      });
+
+      document.getElementById("myListingsContainer").addEventListener("click", (e) => {
+        const saveBtn = e.target.closest("button[data-save-rate]");
+        if (saveBtn) {
+          const id = saveBtn.dataset.saveRate;
+          const val = Number(document.querySelector(`input[data-rate-input="${id}"]`)?.value);
+          if (!val || val < 50) { showToast("Enter a valid daily rate (min ₹50).", "error"); return; }
+          const d = state.devices.find((x) => x.id === id);
+          if (d) {
+            d.rentPrice = val;
+            persistDevices();
+            renderAll();
+            showToast(`Daily rent updated to ${formatINR(val)}/day.`, "success");
+          }
+          return;
+        }
+        const delBtn = e.target.closest("button[data-delete-listing]");
+        if (delBtn) {
+          const id = delBtn.dataset.deleteListing;
+          const d = state.devices.find((x) => x.id === id);
+          openConfirmModal("Delete Listing?", `Remove "${d?.name || "this device"}" from Marketplace and Map?`, () => {
+            state.devices = state.devices.filter((x) => x.id !== id);
+            persistDevices();
+            renderAll();
+            showToast("Listing deleted.", "info");
+          });
+        }
+      });
+
+      document.getElementById("myOrdersContainer").addEventListener("click", (e) => {
+        const retBtn = e.target.closest("button[data-mark-returned]");
+        if (!retBtn) return;
+        const ord = state.orders.find((o) => o.id === retBtn.dataset.markReturned);
+        if (!ord) return;
+        ord.depositStatus = "Returned";
+        persistOrders();
+        renderDashboard();
+        showToast(`Device returned! Security deposit ${formatINR(ord.securityDeposit)} refunded.`, "success");
+      });
+
+      // Settings Location Updates
+      document.getElementById("settingsDetectGpsBtn").addEventListener("click", () => {
+        detectLiveGPS(
+          (coords) => {
+            if (!state.user) return;
+            state.user = { ...state.user, ...coords };
+            persistUser();
+            renderAll();
+            showToast(`Live GPS updated: ${coords.cityLabel}`, "success");
+          },
+          (err) => showToast(err, "info")
+        );
+      });
+
+      document.getElementById("settingsCitySelect").addEventListener("change", (e) => {
+        const key = e.target.value;
+        if (key && CITIES[key] && state.user) {
+          const c = CITIES[key];
+          state.user = { ...state.user, cityLabel: c.label, lat: c.lat, lng: c.lng };
+          persistUser();
+          renderAll();
+          showToast(`Location switched to ${c.label}`, "success");
+        }
+      });
+
+      // Modal close & confirm bindings
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+      });
+      document.getElementById("confirmCancelBtn").addEventListener("click", () => {
+        state.pendingConfirmCallback = null;
+        closeModal("confirmModal");
+      });
+      document.getElementById("confirmOkBtn").addEventListener("click", () => {
+        if (typeof state.pendingConfirmCallback === "function") state.pendingConfirmCallback();
+        state.pendingConfirmCallback = null;
+        closeModal("confirmModal");
+      });
+
+      // =======================================================================
+      // 14. ONBOARDING FORM (GMAIL + LOCATION SERVICES)
+      // =======================================================================
+      document.getElementById("enableLocationBtn").addEventListener("click", () => {
+        const btnText = document.getElementById("enableLocationBtnText");
+        btnText.textContent = "Detecting GPS Location...";
+        detectLiveGPS(
+          (coords) => {
+            state.pendingOnboardCoords = coords;
+            btnText.textContent = "GPS Location Enabled";
+            document.getElementById("onboardLocationStatus").classList.remove("hidden");
+            document.getElementById("onboardLocationStatusText").textContent = `GPS Active: ${coords.cityLabel}`;
+            document.getElementById("onboardLocationError").classList.add("hidden");
+            showToast("Live GPS location enabled!", "success");
+          },
+          (err) => {
+            btnText.textContent = "Enable Live GPS Location";
+            showToast(err, "info");
+          }
+        );
+      });
+
+      document.getElementById("onboardManualCity").addEventListener("change", (e) => {
+        const key = e.target.value;
+        if (key && CITIES[key]) {
+          const c = CITIES[key];
+          state.pendingOnboardCoords = { cityLabel: c.label, lat: c.lat, lng: c.lng };
+          document.getElementById("onboardLocationStatus").classList.remove("hidden");
+          document.getElementById("onboardLocationStatusText").textContent = `Selected: ${c.label}`;
+          document.getElementById("onboardLocationError").classList.add("hidden");
+        }
+      });
+
+      document.getElementById("onboardingForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("onboardName").value.trim();
+        const email = document.getElementById("onboardEmail").value.trim().toLowerCase();
+        const gmailRegex = /^[a-z0-9._%+-]+@gmail\.com$/i;
+
+        let valid = true;
+        if (!name) { showToast("Please enter your full name.", "error"); valid = false; }
+        if (!gmailRegex.test(email)) {
+          document.getElementById("onboardEmailError").classList.remove("hidden");
+          valid = false;
+        } else {
+          document.getElementById("onboardEmailError").classList.add("hidden");
+        }
+
+        if (!state.pendingOnboardCoords) {
+          document.getElementById("onboardLocationError").classList.remove("hidden");
+          valid = false;
+        } else {
+          document.getElementById("onboardLocationError").classList.add("hidden");
+        }
+
+        if (!valid) return;
+
+        state.user = {
+          name,
+          email,
+          cityLabel: state.pendingOnboardCoords.cityLabel,
+          lat: state.pendingOnboardCoords.lat,
+          lng: state.pendingOnboardCoords.lng
+        };
+        persistUser();
+        closeModal("onboardingModal");
+        renderAll();
+        showToast(`Welcome, ${name}! Discovering nearby devices in ${state.user.cityLabel}.`, "success");
+      });
+
+      // =======================================================================
+      // 15. INITIALIZE APPLICATION
+      // =======================================================================
+      window.addEventListener("DOMContentLoaded", () => {
+        loadStateFromStorage();
+        updateStandaloneCalculator();
+        renderAll();
+        if (!state.user) {
+          openModal("onboardingModal");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
